@@ -1,0 +1,3 @@
+object_air_conditioner
+object_traffic_cone
+object_extension_ladder

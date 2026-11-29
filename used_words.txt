@@ -73,3 +73,6 @@ zeppelin
 rope coil
 stretcher
 pasta maker
+air conditioner
+traffic cone
+extension ladder
