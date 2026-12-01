@@ -1,3 +1,6 @@
 object_air_conditioner
 object_traffic_cone
 object_extension_ladder
+object_fire_extinguisher
+object_recycling_bin
+object_solar_panel

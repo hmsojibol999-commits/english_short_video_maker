@@ -76,3 +76,6 @@ pasta maker
 air conditioner
 traffic cone
 extension ladder
+fire extinguisher
+recycling bin
+solar panel
