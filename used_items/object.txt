@@ -4,3 +4,6 @@ object_extension_ladder
 object_fire_extinguisher
 object_recycling_bin
 object_solar_panel
+object_life_jacket
+object_water_pump
+object_tripod

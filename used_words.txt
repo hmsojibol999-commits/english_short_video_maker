@@ -79,3 +79,6 @@ extension ladder
 fire extinguisher
 recycling bin
 solar panel
+life jacket
+water pump
+tripod
