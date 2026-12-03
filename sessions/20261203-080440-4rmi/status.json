@@ -1,6 +1,12 @@
 {
  "state": "ok",
  "source": "builtin",
- "warnings": [],
- "at": "2026-12-03T08:05:34Z"
+ "warnings": [
+  {
+   "code": "vision_unavailable",
+   "stage": "vision",
+   "detail": "vision model could not be used; photos were NOT checked"
+  }
+ ],
+ "at": "2026-12-03T08:10:50Z"
 }

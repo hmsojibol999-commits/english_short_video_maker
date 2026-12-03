@@ -1,12 +1,18 @@
 {
  "session": "20261203-080440-4rmi",
- "created": "2026-12-03T08:05:34Z",
+ "created": "2026-12-03T08:10:50Z",
  "category": "kitchen",
  "source": "builtin",
  "mode": "object",
  "level": "A2",
  "words_per_video": 3,
- "warnings": [],
+ "warnings": [
+  {
+   "code": "vision_unavailable",
+   "stage": "vision",
+   "detail": "vision model could not be used; photos were NOT checked"
+  }
+ ],
  "words": [
   {
    "id": "object_ladle",
@@ -175,7 +181,21 @@
      "large": "https://pixabay.com/get/g9fa8ecf82b8dfa2b49724672344d421f0016cb0b97db31769eacbca8e0c6e8a3575753b7de828a5dfff06704825d7fd1593dd94d4ca24492703665c82d2c2461_1280.jpg",
      "original": "https://pixabay.com/get/g9fa8ecf82b8dfa2b49724672344d421f0016cb0b97db31769eacbca8e0c6e8a3575753b7de828a5dfff06704825d7fd1593dd94d4ca24492703665c82d2c2461_1280.jpg",
      "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
+    },
+    {
+     "id": 4073397,
+     "w": 1280,
+     "h": 851,
+     "alt": "bottle opener, tool, accessories, metal, rust, rusted, wood, wooden handle, old, bottle opener, bottle opener, bottle opener, bottle opener,",
+     "photographer": "Peggychoucair",
+     "photographer_url": "https://pixabay.com/users/Peggychoucair-1130890/",
+     "url": "https://pixabay.com/photos/bottle-opener-tool-accessories-4073397/",
+     "thumb": "https://pixabay.com/get/g42a851081f28fec4155538a4663ee44e0a1f845508228b91a0e654ff4008147c2d03e1b9b19d540a83f2461b9efb15ca1fcbcab84499619ef0b56adc979819d1_640.jpg",
+     "large": "https://pixabay.com/get/g40540a8dc852ed7f5922e92232f478900dde80d2b49bcf614dfb5df4675b0f415f7990b8a3daebb5d722cb0929660103cf8b0d287ddf9cf543f2236bc9b6af90_1280.jpg",
+     "original": "https://pixabay.com/get/g40540a8dc852ed7f5922e92232f478900dde80d2b49bcf614dfb5df4675b0f415f7990b8a3daebb5d722cb0929660103cf8b0d287ddf9cf543f2236bc9b6af90_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
     },
     {
      "id": 4055475,
@@ -189,7 +209,7 @@
      "large": "https://pixabay.com/get/g609cde13fbe5c6ec42ec9948ba6a09ffdf7b4afe3bb049962550f7c40133577c4a8b92c0434309d420b97e27ee8f9e3e7b0d5e36c8431b9007189f6615bd3546_1280.jpg",
      "original": "https://pixabay.com/get/g609cde13fbe5c6ec42ec9948ba6a09ffdf7b4afe3bb049962550f7c40133577c4a8b92c0434309d420b97e27ee8f9e3e7b0d5e36c8431b9007189f6615bd3546_1280.jpg",
      "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
     },
     {
      "id": 4055405,
@@ -203,21 +223,83 @@
      "large": "https://pixabay.com/get/gd7d0f621482a9b7a752550178b26ede4e4f5c483661181b37556e7fcf09f312a9419253d338cbce86537a03d1b131084bbcea52cc4de567aa269463647424170_1280.jpg",
      "original": "https://pixabay.com/get/gd7d0f621482a9b7a752550178b26ede4e4f5c483661181b37556e7fcf09f312a9419253d338cbce86537a03d1b131084bbcea52cc4de567aa269463647424170_1280.jpg",
      "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
+    }
+   ],
+   "page": 1
+  },
+  {
+   "id": "object_pressure_cooker",
+   "type": "object",
+   "mode": "object",
+   "level": "A2",
+   "category": "kitchen",
+   "word": "pressure cooker",
+   "search_query": "pressure cooker",
+   "image_check": "pressure cooker",
+   "question": "What is this called?",
+   "answer": "This is a pressure cooker.",
+   "slow_text": "pressure cooker",
+   "label": "Pressure Cooker",
+   "spelling": "pressure cooker",
+   "bengali_meaning": "",
+   "example": "This is a pressure cooker.",
+   "photos": [
+    {
+     "id": 7116220,
+     "w": 1280,
+     "h": 1229,
+     "alt": "express pot, pressure cooker, express cooking pot, steamer, pressure cooker, pressure cooker, pressure cooker, pressure cooker, pressure coo",
+     "photographer": "AnnRve",
+     "photographer_url": "https://pixabay.com/users/AnnRve-26210815/",
+     "url": "https://pixabay.com/photos/express-pot-pressure-cooker-7116220/",
+     "thumb": "https://pixabay.com/get/ge46a049e5a2c476b998c659f959515b5f2942a9273d1958ccbf8b19abce21e6ab1904ce08bc51a8351f830572ec1c6b14e1946a37b3d82e44f16bb3aeab645c6_640.jpg",
+     "large": "https://pixabay.com/get/gc0ed9e9508e175c6d6d5ffdb310dec0de871a960da03c0109cc8cbe37fc12def1d41d5545d358794d08b7cf556bdf2788f3c2ca1d1e52982e9fc60ad4ab994e0_1280.jpg",
+     "original": "https://pixabay.com/get/gc0ed9e9508e175c6d6d5ffdb310dec0de871a960da03c0109cc8cbe37fc12def1d41d5545d358794d08b7cf556bdf2788f3c2ca1d1e52982e9fc60ad4ab994e0_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
     },
     {
-     "id": 1070309,
-     "w": 1280,
+     "id": 490017,
+     "w": 960,
      "h": 1280,
-     "alt": "bottle, opener, bottle opener, beer, to open, thirst, bottle opener, bottle opener, bottle opener, bottle opener, bottle opener, beer, beer",
-     "photographer": "Didgeman",
-     "photographer_url": "https://pixabay.com/users/Didgeman-153208/",
-     "url": "https://pixabay.com/photos/bottle-opener-bottle-opener-beer-1070309/",
-     "thumb": "https://pixabay.com/get/g81281158e1b95b07cd5fe4112294858de2e74acd3553ef648507084ec208ed2a537d32636c9a8ffc0e913c77dd41521370fa426d6ef0a814c5e54ef57bb5fabb_640.jpg",
-     "large": "https://pixabay.com/get/g0c7aa649b38d872f8f6a47f6423d17daaac61c143de50b4adedc32e07975aafba6d2ad8a8aaa8c904e226cae011b24f1213fe5a95dde85a0ccd6b3c145318953_1280.jpg",
-     "original": "https://pixabay.com/get/g0c7aa649b38d872f8f6a47f6423d17daaac61c143de50b4adedc32e07975aafba6d2ad8a8aaa8c904e226cae011b24f1213fe5a95dde85a0ccd6b3c145318953_1280.jpg",
-     "score": 5.713,
-     "vision": "yes"
+     "alt": "kitchen, cook, gas stove, pressure cooker, zucchini, yummy, hot, pressure cooker, pressure cooker, pressure cooker, pressure cooker, pressur",
+     "photographer": "Counselling",
+     "photographer_url": "https://pixabay.com/users/Counselling-440107/",
+     "url": "https://pixabay.com/photos/kitchen-cook-gas-stove-490017/",
+     "thumb": "https://pixabay.com/get/g9b8dc18570164f12f58498d8eab8922bdd266346337ac98e51240db181309d0d4a9d4bf987a181be74e225c2c028b4d2_640.jpg",
+     "large": "https://pixabay.com/get/g273c9f98585e601cebd259b44868c6b78e74e01ca4653aba7e84e52d5268178cd6f4595d3044bd581a19f3d595e89436f17fac596e827a94f43e9da54fb83fad_1280.jpg",
+     "original": "https://pixabay.com/get/g273c9f98585e601cebd259b44868c6b78e74e01ca4653aba7e84e52d5268178cd6f4595d3044bd581a19f3d595e89436f17fac596e827a94f43e9da54fb83fad_1280.jpg",
+     "score": 4.66,
+     "vision": "unsure"
+    },
+    {
+     "id": 867855,
+     "w": 1280,
+     "h": 853,
+     "alt": "hypertension, high blood pressure, heart disease, illness, medication, medicine, cardiology, healthcare, treatment, health, disease, diagnos",
+     "photographer": "stevepb",
+     "photographer_url": "https://pixabay.com/users/stevepb-282134/",
+     "url": "https://pixabay.com/photos/hypertension-high-blood-pressure-867855/",
+     "thumb": "https://pixabay.com/get/ge5726608461aee36605733c28b6dd87fc53978750214cef4dbf3da17a5dea7854f53156a5a54f5f778e4f4b705395948_640.jpg",
+     "large": "https://pixabay.com/get/g340943d0685960053fde93a432c692f485266f18f6ac204d598cfca300c8b7ddcb176972e20baefda64a2700f7a61618b08470f864bb759740a9186763ee065b_1280.jpg",
+     "original": "https://pixabay.com/get/g340943d0685960053fde93a432c692f485266f18f6ac204d598cfca300c8b7ddcb176972e20baefda64a2700f7a61618b08470f864bb759740a9186763ee065b_1280.jpg",
+     "score": 1.963,
+     "vision": "unsure"
+    },
+    {
+     "id": 1584223,
+     "w": 1280,
+     "h": 960,
+     "alt": "blood pressure, stethoscope, medical, health, blood pressure monitor, blood pressure, stethoscope, medical, medical, medical, medical, healt",
+     "photographer": "Bru-nO",
+     "photographer_url": "https://pixabay.com/users/Bru-nO-1161770/",
+     "url": "https://pixabay.com/photos/blood-pressure-stethoscope-medical-1584223/",
+     "thumb": "https://pixabay.com/get/g7055dd566a1f1959fd018dcd35777d9f91f906ef9cebc7ba12b8334d90be58fba12fef014309c292b55286a1b7395894068119224de22b3719ce154e4a695a40_640.jpg",
+     "large": "https://pixabay.com/get/gac8fecdbf1600c9ca999490ee3da0898a166750a73d55589df3b0dec2dfed4f2525b2e58502e77d6b2b54bf7612fff76a5490bac1709cea8337c497bd71030c7_1280.jpg",
+     "original": "https://pixabay.com/get/gac8fecdbf1600c9ca999490ee3da0898a166750a73d55589df3b0dec2dfed4f2525b2e58502e77d6b2b54bf7612fff76a5490bac1709cea8337c497bd71030c7_1280.jpg",
+     "score": 1.963,
+     "vision": "unsure"
     }
    ],
    "page": 1
@@ -251,7 +333,7 @@
      "large": "https://pixabay.com/get/g48cdfb2c734a0300c2046dfcbdb1ccca1942b40809b3a67899dc0a28d39742da2eaf3311ce6fd61fb0ff2821202f574b7643a499ad1e062196b9ac326f255c05_1280.jpg",
      "original": "https://pixabay.com/get/g48cdfb2c734a0300c2046dfcbdb1ccca1942b40809b3a67899dc0a28d39742da2eaf3311ce6fd61fb0ff2821202f574b7643a499ad1e062196b9ac326f255c05_1280.jpg",
      "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
     },
     {
      "id": 756406,
@@ -265,7 +347,7 @@
      "large": "https://pixabay.com/get/g6803a2422a5bc6c4c8684a9939753b4f8be78852359fa1ab16d6f32390f1c0e5cc6c322099c7caab2ac9a4e174fa64945cef0ea2a19d995bf7ba234d16d5e559_1280.jpg",
      "original": "https://pixabay.com/get/g6803a2422a5bc6c4c8684a9939753b4f8be78852359fa1ab16d6f32390f1c0e5cc6c322099c7caab2ac9a4e174fa64945cef0ea2a19d995bf7ba234d16d5e559_1280.jpg",
      "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
     },
     {
      "id": 9059609,
@@ -279,7 +361,7 @@
      "large": "https://pixabay.com/get/g6c279e510995cef0f3fbb90a710c6a635d9c4bd35283af6822a140b48dd11db1a30ccb2f7c7f47c4d30e484b2728238b8783c96695cd39c36887b6e677615c81_1280.jpg",
      "original": "https://pixabay.com/get/g6c279e510995cef0f3fbb90a710c6a635d9c4bd35283af6822a140b48dd11db1a30ccb2f7c7f47c4d30e484b2728238b8783c96695cd39c36887b6e677615c81_1280.jpg",
      "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
     },
     {
      "id": 2478428,
@@ -293,7 +375,7 @@
      "large": "https://pixabay.com/get/g2a7f609554a5a3ab460320c5cac3d6654e955197acb20c1a028bfc5ff0d04d7e5ff7585928c02eae0e88c2ca19f2949150259df5daca50000dab9709db341373_1280.jpg",
      "original": "https://pixabay.com/get/g2a7f609554a5a3ab460320c5cac3d6654e955197acb20c1a028bfc5ff0d04d7e5ff7585928c02eae0e88c2ca19f2949150259df5daca50000dab9709db341373_1280.jpg",
      "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
     }
    ],
    "page": 1
@@ -316,6 +398,34 @@
    "example": "Drain the rice in a colander.",
    "photos": [
     {
+     "id": 2284522,
+     "w": 1280,
+     "h": 868,
+     "alt": "lasagna, noodles, pasta, food, italian, meal, cuisine, lasagne, italy, kitchen, fresh, tomato, macaroni, cooking, classic, traditional, ingr",
+     "photographer": "MarkMartins",
+     "photographer_url": "https://pixabay.com/users/MarkMartins-4476676/",
+     "url": "https://pixabay.com/photos/lasagna-noodles-pasta-food-italian-2284522/",
+     "thumb": "https://pixabay.com/get/g4374e77cbcbf049559516a4ed87a7daf56ed96e9d1dd8a7430a39ac6f82b186558bce479bc7010cd8c72925fceb1eb08bb021bd72671a9709c28960afd85cb6e_640.jpg",
+     "large": "https://pixabay.com/get/ge953d446792b70a559fed1b2b68e433c7d1b335eebde9443c870f509f4ad3b5e057d7ee1ef609e6fb1f00da00ca8521bbcfc7c1fdbe434873eee69f3c747efde_1280.jpg",
+     "original": "https://pixabay.com/get/ge953d446792b70a559fed1b2b68e433c7d1b335eebde9443c870f509f4ad3b5e057d7ee1ef609e6fb1f00da00ca8521bbcfc7c1fdbe434873eee69f3c747efde_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 9641574,
+     "w": 1280,
+     "h": 853,
+     "alt": "ravioli, mouth pockets, pasta, noodles",
+     "photographer": "theskytales",
+     "photographer_url": "https://pixabay.com/users/theskytales-50569932/",
+     "url": "https://pixabay.com/photos/ravioli-mouth-pockets-pasta-noodles-9641574/",
+     "thumb": "https://pixabay.com/get/g73d3ed7d8ec1d500ffb2533bed5373dbdf7ca3b3df93bce6277aa6f1db6b7ae9553bdb5d17ee86922ab0aa42780cd7c61b363ebb6c0981d1ed209bb5de5dba0f_640.jpg",
+     "large": "https://pixabay.com/get/gc6a1b017c9bdbda9be680604337dc46b981b3acae8358eb5b0b43146d86440f91de073f2bc8ac3e004df19c67d84a92ddbc2c590efb5689048a66d9b04fca153_1280.jpg",
+     "original": "https://pixabay.com/get/gc6a1b017c9bdbda9be680604337dc46b981b3acae8358eb5b0b43146d86440f91de073f2bc8ac3e004df19c67d84a92ddbc2c590efb5689048a66d9b04fca153_1280.jpg",
+     "score": 1.213,
+     "vision": "unsure"
+    },
+    {
      "id": 4681835,
      "w": 1280,
      "h": 854,
@@ -327,7 +437,7 @@
      "large": "https://pixabay.com/get/gfc9409e61edd4b28e179f0b99e2d2867493ea2e15b1835d9492d89d3bcf0878696d9e805badc410c22e43b3d9262dc7d8da882799be9d67d5652c670205dac17_1280.jpg",
      "original": "https://pixabay.com/get/gfc9409e61edd4b28e179f0b99e2d2867493ea2e15b1835d9492d89d3bcf0878696d9e805badc410c22e43b3d9262dc7d8da882799be9d67d5652c670205dac17_1280.jpg",
      "score": 1.213,
-     "vision": "yes"
+     "vision": "unsure"
     },
     {
      "id": 7471627,
@@ -341,111 +451,7 @@
      "large": "https://pixabay.com/get/g5742365c28f98e6c576ce136d5f9c503ddcab85c337650853e22d1e0d6eb2d8c336ebe229fcb0ca5e0c78b63024cfa9c246935ec58ecc10b6042f75c39efb49e_1280.jpg",
      "original": "https://pixabay.com/get/g5742365c28f98e6c576ce136d5f9c503ddcab85c337650853e22d1e0d6eb2d8c336ebe229fcb0ca5e0c78b63024cfa9c246935ec58ecc10b6042f75c39efb49e_1280.jpg",
      "score": 1.213,
-     "vision": "yes"
-    },
-    {
-     "id": 3702962,
-     "w": 1280,
-     "h": 853,
-     "alt": "tomatoes, vegetables, food, fresh, healthy, organic, ripe, nutrition, vitamins, kitchen, washed, food photography, tomatoes, tomatoes, tomat",
-     "photographer": "Couleur",
-     "photographer_url": "https://pixabay.com/users/Couleur-1195798/",
-     "url": "https://pixabay.com/photos/tomatoes-vegetables-food-fresh-3702962/",
-     "thumb": "https://pixabay.com/get/g9a4b9de24c1e281a8a54041165793783e920574515d266e49e861c1ae907aed94af38abff70d5a006adf0ae47aa533ff0f61c5470a6b31a2ff05e4b5436ad2d8_640.jpg",
-     "large": "https://pixabay.com/get/g9003778a88058fe0c689fed72e222f682f998832113a01e58fdda0203d20b30086526e1dc6bfd188eded059a02299c323a7f59a6f9fba1de57545706ca1df564_1280.jpg",
-     "original": "https://pixabay.com/get/g9003778a88058fe0c689fed72e222f682f998832113a01e58fdda0203d20b30086526e1dc6bfd188eded059a02299c323a7f59a6f9fba1de57545706ca1df564_1280.jpg",
-     "score": 1.213,
-     "vision": "yes"
-    },
-    {
-     "id": 829271,
-     "w": 1280,
-     "h": 853,
-     "alt": "strawberries, fruit, red, cute, food, yummy, vitamins, summer, ripe, meal, healthy, strawberry fruit, tasty, nature, fresh, sieve, metal scr",
-     "photographer": "cocoparisienne",
-     "photographer_url": "https://pixabay.com/users/cocoparisienne-127419/",
-     "url": "https://pixabay.com/photos/strawberries-fruit-red-cute-food-829271/",
-     "thumb": "https://pixabay.com/get/g8e695385c5eea20b855973451ca73f5150b882d9c923ce14785e7ecb60759125589445f1358b8b7682ed00653edcd7d9_640.jpg",
-     "large": "https://pixabay.com/get/ga82b57d2e3f39391d8d5a7d6c18018f0b1c77368f1e3a97a33d8d32b44e2853a2f36ccb15636592a50cf3137fe7afa121152bd99b72fabde78d178bad26494bb_1280.jpg",
-     "original": "https://pixabay.com/get/ga82b57d2e3f39391d8d5a7d6c18018f0b1c77368f1e3a97a33d8d32b44e2853a2f36ccb15636592a50cf3137fe7afa121152bd99b72fabde78d178bad26494bb_1280.jpg",
-     "score": 1.213,
-     "vision": "yes"
-    }
-   ],
-   "page": 1
-  },
-  {
-   "id": "object_rolling_pin",
-   "type": "object",
-   "mode": "object",
-   "level": "A2",
-   "category": "kitchen",
-   "word": "rolling pin",
-   "search_query": "rolling pin",
-   "image_check": "rolling pin",
-   "question": "What is this called?",
-   "answer": "This is a rolling pin.",
-   "slow_text": "rolling pin",
-   "label": "Rolling Pin",
-   "spelling": "rolling pin",
-   "bengali_meaning": "",
-   "example": "This is a rolling pin.",
-   "photos": [
-    {
-     "id": 8396728,
-     "w": 1280,
-     "h": 853,
-     "alt": "pie, baking, rolling dough, thanksgiving, pie crust, rolling pin, holidays, baking, baking, baking, baking, baking, rolling pin, rolling pin",
-     "photographer": "JillWellington",
-     "photographer_url": "https://pixabay.com/users/JillWellington-334088/",
-     "url": "https://pixabay.com/photos/pie-baking-rolling-dough-8396728/",
-     "thumb": "https://pixabay.com/get/gb532bcc98ac2afcf5d1e4680388c354ad6726da13a381f3154f3145835f0bb4e586e2eb9501fd7eadb9ec6cbc9e9d9d174bcf576bfddc7dc5e973554031bc56d_640.jpg",
-     "large": "https://pixabay.com/get/g6c62b73314fcd4605868d83bf9b72b83ba276359a2208bf3edfae095c24633bd2b32910e8cfc42a6a2a6ea237f5986d88fa7f3b743f2d0d1f71ab224971ca780_1280.jpg",
-     "original": "https://pixabay.com/get/g6c62b73314fcd4605868d83bf9b72b83ba276359a2208bf3edfae095c24633bd2b32910e8cfc42a6a2a6ea237f5986d88fa7f3b743f2d0d1f71ab224971ca780_1280.jpg",
-     "score": 5.713,
-     "vision": "yes"
-    },
-    {
-     "id": 3873375,
-     "w": 1280,
-     "h": 776,
-     "alt": "dough, rolling pin, to bake, cakes, cake batter, preparation, flour, roll out, dough, dough, rolling pin, rolling pin, rolling pin, rolling ",
-     "photographer": "congerdesign",
-     "photographer_url": "https://pixabay.com/users/congerdesign-509903/",
-     "url": "https://pixabay.com/photos/dough-rolling-pin-to-bake-cakes-3873375/",
-     "thumb": "https://pixabay.com/get/gf6b734f8ba8c85197f2a62c60d8d19a125e2e290a20f748419143fc5c076322b149b2ad9e153abe087a7fdf17f0ed12a4979bd32af273f438b1c365f516c6467_640.jpg",
-     "large": "https://pixabay.com/get/g74eb69e6e63d304c820d59beefd1321002ebbcd1894ccc18932062cf506634fd59bcd864b1e196429764d9105275ea1eda38f6138e641ad6200bebaefaf56391_1280.jpg",
-     "original": "https://pixabay.com/get/g74eb69e6e63d304c820d59beefd1321002ebbcd1894ccc18932062cf506634fd59bcd864b1e196429764d9105275ea1eda38f6138e641ad6200bebaefaf56391_1280.jpg",
-     "score": 5.713,
-     "vision": "yes"
-    },
-    {
-     "id": 7898004,
-     "w": 1280,
-     "h": 853,
-     "alt": "kitchen, cooking, gingerbread, mold, cookies, sweets, food, nutrition, holiday, form, wooden, rolling pin, texture",
-     "photographer": "Irina_kukuts",
-     "photographer_url": "https://pixabay.com/users/Irina_kukuts-1213707/",
-     "url": "https://pixabay.com/photos/kitchen-cooking-gingerbread-mold-7898004/",
-     "thumb": "https://pixabay.com/get/g7205a27181897002b6eec9cb79f2e7e3ba476d8e204d5d4be160dd4f012db76286c7bcde83d0912d387fa7688717f1fe98c6dc1e5ebb6d0459ac6941855d9ca6_640.jpg",
-     "large": "https://pixabay.com/get/g7e12e41a6abdd7f455e75664885d8e7369d0ed054149e74a526b2323db51af5c66d2195a3436135de7c4da241fe88ecca58bfd21e0acdf20e0f80aec8a28445e_1280.jpg",
-     "original": "https://pixabay.com/get/g7e12e41a6abdd7f455e75664885d8e7369d0ed054149e74a526b2323db51af5c66d2195a3436135de7c4da241fe88ecca58bfd21e0acdf20e0f80aec8a28445e_1280.jpg",
-     "score": 5.713,
-     "vision": "yes"
-    },
-    {
-     "id": 2344399,
-     "w": 1280,
-     "h": 853,
-     "alt": "pizza, pizza dough, stone oven, stone oven pizza, italy, italians, rolling pin, pizza stone, salami, cheese, food, meal, italian, enjoy the ",
-     "photographer": "HardyKlossek",
-     "photographer_url": "https://pixabay.com/users/HardyKlossek-4321848/",
-     "url": "https://pixabay.com/photos/pizza-pizza-dough-stone-oven-2344399/",
-     "thumb": "https://pixabay.com/get/g2097d4002bd69733c890d92e731363253f62d3292898c163ff139a7069bb44e4ddb93395e1b20f7f32b9e17ef89cc1a324c0cd908f05721c6e8ec2740cb144c5_640.jpg",
-     "large": "https://pixabay.com/get/ga2ce28c31eefcc435d2964934bf40f008de699227ddca9529fc1bb0d015cca60d3e2a5740856cecac491cecf2c8d840ba0ff4c483bbd43eeb1625310b61af653_1280.jpg",
-     "original": "https://pixabay.com/get/ga2ce28c31eefcc435d2964934bf40f008de699227ddca9529fc1bb0d015cca60d3e2a5740856cecac491cecf2c8d840ba0ff4c483bbd43eeb1625310b61af653_1280.jpg",
-     "score": 5.713,
-     "vision": "yes"
+     "vision": "unsure"
     }
    ],
    "page": 1
