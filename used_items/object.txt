@@ -7,3 +7,6 @@ object_solar_panel
 object_life_jacket
 object_water_pump
 object_tripod
+object_generator
+object_wind_turbine
+object_router

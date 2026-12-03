@@ -82,3 +82,6 @@ solar panel
 life jacket
 water pump
 tripod
+generator
+wind turbine
+router
