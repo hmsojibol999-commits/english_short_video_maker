@@ -1,0 +1,7 @@
+{
+ "state": "error",
+ "code": "selection_bad",
+ "detail": "photo 8396728 not in candidates.json",
+ "stage": "download",
+ "at": "2026-12-03T08:17:12Z"
+}
