@@ -189,6 +189,7 @@ def filter_and_rank(photos: list, word: str, want: int = 4, exclude_ids=(),
 
 class Pixabay:
     CACHE_TTL = 24 * 60 * 60
+    MAX_SEARCH_PAGES = 2
 
     def __init__(self, key: str | None = None, mock: bool = False,
                  cache_dir: str | Path | None = None):
@@ -302,22 +303,38 @@ class Pixabay:
 
     def candidates(self, word: str, query: str, page: int = 1, want: int = 4,
                    exclude_ids=(), exclude_keys=()) -> list:
-        """Up to `want` photos, never the same id or image link twice
-        (also not one that is in exclude_ids / exclude_keys)."""
+        """Collect up to `want` unique photos across bounded search pages."""
         q = (query or word).strip()
-        out = filter_and_rank(self.search_raw(q, page=page), word, want=want,
-                              exclude_ids=exclude_ids, exclude_keys=exclude_keys)
         w = (word or "").strip()
-        if len(out) < want and w and w.lower() != q.lower():
-            # Pixabay wants every query word among the tags, so a long query can be
-            # too narrow: top up with a search for the bare word.
-            skip = set(exclude_ids) | {p["id"] for p in out}
-            keys = set(exclude_keys)
-            for p in out:
-                keys |= photo_keys(p)
-            out += filter_and_rank(self.search_raw(w, page=page), word,
-                                   want=want - len(out), exclude_ids=skip, exclude_keys=keys)
-        return unique_photos(out)
+        terms = [q]
+        if w and w.lower() != q.lower():
+            terms.append(w)
+
+        out = []
+        blocked_ids = set(exclude_ids)
+        blocked_keys = set(exclude_keys)
+
+        for term in terms:
+            for current_page in range(page, page + self.MAX_SEARCH_PAGES):
+                remaining = want - len(out)
+                if remaining <= 0:
+                    break
+                found = self.search_raw(term, page=current_page)
+                batch = filter_and_rank(
+                    found, word, want=remaining,
+                    exclude_ids=blocked_ids, exclude_keys=blocked_keys
+                )
+                for photo in batch:
+                    keys = photo_keys(photo)
+                    if photo["id"] in blocked_ids or keys.intersection(blocked_keys):
+                        continue
+                    out.append(photo)
+                    blocked_ids.add(photo["id"])
+                    blocked_keys.update(keys)
+            if len(out) >= want:
+                break
+
+        return unique_photos(out)[:want]
 
     def by_id(self, photo_id: int) -> dict | None:
         """Fresh image links for one photo (slim dict), or None when not found."""

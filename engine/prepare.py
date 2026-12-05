@@ -33,7 +33,6 @@ from . import learning_bank
 
 PHOTOS_PER_WORD = 4
 MIN_PHOTOS = 3            # a word with 3 good photos is still accepted (4 is the goal)
-MIN_POOL = 6              # with vision on: fewer Pixabay photos than this -> drop the word at once
 WORD_BUFFER = 14          # words asked from the AI (many get dropped when photos do not match)
 MAX_TRIED = 40            # safety cap on how many words one Prepare run may try
 VISION_WORKERS = 3        # photos checked at the same time (Cloudflare only)
@@ -145,10 +144,6 @@ def build_candidates(settings, state: State, sid: str, category: str | None,
             continue
         try:
             photos = px.candidates(it["word"], it["search_query"], page=1, want=pool)
-            if use_vision and len(photos) < MIN_POOL:
-                print(f"[prepare] drop '{it['word']}': Pixabay has only {len(photos)} photos", flush=True)
-                dropped.append(it["word"])
-                continue
             if use_vision and len(photos) >= min_photos:
                 photos = vision_filter(settings, it["word"], photos, PHOTOS_PER_WORD, warnings)
         except E.WCError as ex:
@@ -245,8 +240,6 @@ def build_learning_candidates(settings, state: State, sid: str, category: str | 
         try:
             target = it.get("image_check") or it["word"]
             photos = px.candidates(target, it["search_query"], page=1, want=want_pool)
-            if use_vision and len(photos) < MIN_POOL:
-                dropped.append(it["word"]); continue
             if use_vision and len(photos) >= min_photos:
                 photos = vision_filter(settings, target, photos, PHOTOS_PER_WORD, warnings)
         except E.WCError as ex:

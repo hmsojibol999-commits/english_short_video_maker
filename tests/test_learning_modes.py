@@ -211,6 +211,39 @@ class PixabayCacheTests(unittest.TestCase):
         text = ""
         def json(self): return {"hits": [dict(PixabayCacheTests.HIT)]}
 
+    def test_candidates_searches_next_page_when_first_page_is_insufficient(self):
+        def photo(pid):
+            raw = dict(
+                self.HIT,
+                id=pid,
+                pageURL=f"https://pixabay.com/photos/example-{pid}/",
+                webformatURL=f"https://pixabay.com/get/example_{pid}_640.jpg",
+                largeImageURL=f"https://pixabay.com/get/example_{pid}_1280.jpg",
+            )
+            return P._normalize(raw)
+
+        pages = {
+            1: [photo(1)],
+            2: [photo(2), photo(3)],
+        }
+        calls = []
+
+        px = P.Pixabay(key="test-key")
+
+        def search(query, page=1, per_page=P.PER_PAGE):
+            calls.append((query, page))
+            return pages.get(page, [])
+
+        with mock.patch.object(px, "search_raw", side_effect=search):
+            result = px.candidates("bottle", "water bottle", want=3)
+
+        self.assertEqual(len(result), 3)
+        self.assertEqual([item["id"] for item in result], [1, 2, 3])
+        self.assertEqual(
+            calls,
+            [("water bottle", 1), ("water bottle", 2)],
+        )
+
     def test_search_response_is_reused_for_24_hours(self):
         with tempfile.TemporaryDirectory() as d:
             calls = []
