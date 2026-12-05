@@ -209,6 +209,7 @@ def filter_photos(word: str, photos: list, keep: int, model: str | None = None,
 
     workers = max(1, int(workers or 1))
     kept, rep = [], {"checked": 0, "yes": 0, "no": 0, "unsure": 0, "unavailable": False}
+    diagnostics = []
     fails = 0
     i = 0
     while i < len(photos) and len(kept) < keep:
@@ -239,6 +240,14 @@ def filter_photos(word: str, photos: list, keep: int, model: str | None = None,
             rep[v] += 1
             if v == "yes":
                 kept.append({**p, "vision": "yes"})
+            elif len(diagnostics) < 8:
+                diagnostics.append({
+                    "id": p.get("id"),
+                    "tags": (p.get("alt") or "")[:120],
+                    "verdict": v,
+                    "subject": res.get("subject", ""),
+                    "detail": (res.get("detail") or "")[:120],
+                })
         if rep["unavailable"]:
             break
         if rep["checked"] >= 12 and rep["yes"] == 0 and rep["no"] >= 12:
@@ -246,6 +255,8 @@ def filter_photos(word: str, photos: list, keep: int, model: str | None = None,
         if fails >= 3 and rep["yes"] == 0:        # model keeps failing: stop wasting calls
             rep["unavailable"] = True
             break
+    if diagnostics:
+        print(f"[vision-debug] target={word!r} rejected_samples={diagnostics}", flush=True)
     if rep["unavailable"]:
         return [{**p, "vision": "unsure"} for p in photos[:keep]], rep
     return kept[:keep], rep
