@@ -241,8 +241,8 @@ def filter_photos(word: str, photos: list, keep: int, model: str | None = None,
                 kept.append({**p, "vision": "yes"})
         if rep["unavailable"]:
             break
-        if rep["checked"] >= 6 and rep["yes"] == 0 and rep["no"] >= 6:
-            break                                  # six clear "no" and no "yes": drop this word early
+        if rep["checked"] >= 12 and rep["yes"] == 0 and rep["no"] >= 12:
+            break                                  # twelve clear "no" and no "yes": drop this word early
         if fails >= 3 and rep["yes"] == 0:        # model keeps failing: stop wasting calls
             rep["unavailable"] = True
             break

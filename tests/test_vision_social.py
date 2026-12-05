@@ -90,7 +90,7 @@ class CheckPhotoTests(unittest.TestCase):
 
 
 class FilterPhotosTests(unittest.TestCase):
-    PH = [{"id": i, "large": f"u{i}"} for i in range(10)]
+    PH = [{"id": i, "large": f"u{i}"} for i in range(20)]
 
     def test_keeps_only_yes_up_to_limit(self):
         verdicts = {0: "no", 1: "yes", 2: "unsure", 3: "yes", 4: "yes", 5: "yes", 6: "yes", 7: "yes"}
@@ -115,7 +115,7 @@ class FilterPhotosTests(unittest.TestCase):
         kept, rep = V.filter_photos("kettle", self.PH, 4, check=fake, workers=3)
         self.assertEqual([p["id"] for p in kept], [1, 2, 3, 4])
 
-    def test_parallel_all_no_drops_early(self):
+    def test_parallel_all_no_drops_after_twelve(self):
         calls = []
 
         def fake(word, url, model, key):
@@ -124,7 +124,7 @@ class FilterPhotosTests(unittest.TestCase):
 
         kept, rep = V.filter_photos("kettle", self.PH, 4, check=fake, workers=3)
         self.assertEqual(kept, [])
-        self.assertEqual(len(calls), 6)
+        self.assertEqual(len(calls), 12)
 
     def test_unavailable_model_keeps_photos_unchecked(self):
         fake = lambda *a: {"verdict": "unsure", "subject": "", "error": E.GROQ_MODEL}  # noqa: E731

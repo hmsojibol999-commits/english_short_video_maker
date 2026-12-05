@@ -36,7 +36,7 @@ MIN_PHOTOS = 3            # a word with 3 good photos is still accepted (4 is th
 WORD_BUFFER = 14          # words asked from the AI (many get dropped when photos do not match)
 MAX_TRIED = 40            # safety cap on how many words one Prepare run may try
 VISION_WORKERS = 3        # photos checked at the same time (Cloudflare only)
-VISION_POOL = 10          # photos fetched per word so that 4 can survive the vision check
+VISION_POOL = 40          # photos fetched per word so that 4 can survive the vision check
 VISION_PAUSE = 2.1        # seconds between vision calls (Groq free tier ~30 requests/minute)
 
 
