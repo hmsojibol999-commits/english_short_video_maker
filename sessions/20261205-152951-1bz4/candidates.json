@@ -11,6 +11,11 @@
    "code": "vision_unavailable",
    "stage": "vision",
    "detail": "vision model could not be used; photos were NOT checked"
+  },
+  {
+   "code": "vision_unavailable",
+   "stage": "vision",
+   "detail": "vision model could not be used; photos were NOT checked"
   }
  ],
  "words": [
@@ -469,6 +474,235 @@
     }
    ],
    "page": 1
+  },
+  {
+   "id": "object_flamingo",
+   "type": "object",
+   "mode": "object",
+   "level": "A2",
+   "category": "birds",
+   "word": "flamingo",
+   "search_query": "pink flamingo standing in shallow water",
+   "image_check": "flamingo",
+   "question": "What is this called?",
+   "answer": "This is a flamingo.",
+   "slow_text": "flamingo",
+   "label": "Flamingo",
+   "spelling": "flamingo",
+   "bengali_meaning": "ফ্লেমিঙ্গো",
+   "example": "The flamingo has long legs.",
+   "photos": [
+    {
+     "id": 2591522,
+     "w": 1280,
+     "h": 853,
+     "alt": "flamingo, flamingos, france, wild, pink, water bird, nature, exotic, animal, tropical, close up, bird, feathers, creature, observation, exot",
+     "photographer": "TeeFarm",
+     "photographer_url": "https://pixabay.com/users/TeeFarm-199315/",
+     "url": "https://pixabay.com/photos/flamingo-flamingos-france-wild-2591522/",
+     "thumb": "https://pixabay.com/get/g00961466b2bd0f026f5de17a11f5b2860aa4c186da3035ce9e6dba428e7ef4acb31457ad7fdadbe52e6a36c9b97a5a06e25ed6bdda73d500c978ba9f052f04a9_640.jpg",
+     "large": "https://pixabay.com/get/g9df892c75c69ad13405d7cfe311804e85384c5bdbf1c1cecc41cc3b5f1a760088987ea391256fc80be596ff708585b88c18e7d78bf5f43459beb7e5cd5961308_1280.jpg",
+     "original": "https://pixabay.com/get/g9df892c75c69ad13405d7cfe311804e85384c5bdbf1c1cecc41cc3b5f1a760088987ea391256fc80be596ff708585b88c18e7d78bf5f43459beb7e5cd5961308_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 8348527,
+     "w": 1280,
+     "h": 853,
+     "alt": "flamingo, nature, bird, animal, naturally, plumage, wildlife, ornithology, feathers, colour, pink, water, water bath, wet, flamingo, flaming",
+     "photographer": "ArminEP",
+     "photographer_url": "https://pixabay.com/users/ArminEP-8300920/",
+     "url": "https://pixabay.com/photos/flamingo-nature-bird-animal-8348527/",
+     "thumb": "https://pixabay.com/get/g2d89c9aaaf9b0ee0f8ecc91d4138eabdb33d635c7f270a66476c3ca6e351fd38cf126c5349c7d27b266cf1fa6ef8356de662c2a2aea3581d8cf1e5551573afba_640.jpg",
+     "large": "https://pixabay.com/get/gf874791821be1e608ad64b7800a2735703f11c149e9dbb290497a1ede7519407dbde58b905849260b90550dabff18f28b3536ddc2252441f23945460969e74d3_1280.jpg",
+     "original": "https://pixabay.com/get/gf874791821be1e608ad64b7800a2735703f11c149e9dbb290497a1ede7519407dbde58b905849260b90550dabff18f28b3536ddc2252441f23945460969e74d3_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 7943041,
+     "w": 1280,
+     "h": 1024,
+     "alt": "bird, flamingo, ornithology, waterfowl, pens, bird watching, nature, plumage, wild bird",
+     "photographer": "Beto_MdP",
+     "photographer_url": "https://pixabay.com/users/Beto_MdP-17561499/",
+     "url": "https://pixabay.com/photos/bird-flamingo-ornithology-waterfowl-7943041/",
+     "thumb": "https://pixabay.com/get/ga323868d7a8b50d7ef72fed826145ab1edc98cb8f48d921f8e5b3fdf49c6c575ee38e583e6529d5d7f2d1ddd92f9c390ff2fbc9705c57fb2c240ce0263fdaadd_640.jpg",
+     "large": "https://pixabay.com/get/g92c112d6d90248f4c287bf5d445285ff963a72a37003ef95d3c68b165866a6735660674622a6061320327d67ede2464fb4186bcf18763adb8c1247afffb8ecb6_1280.jpg",
+     "original": "https://pixabay.com/get/g92c112d6d90248f4c287bf5d445285ff963a72a37003ef95d3c68b165866a6735660674622a6061320327d67ede2464fb4186bcf18763adb8c1247afffb8ecb6_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 6126763,
+     "w": 1280,
+     "h": 813,
+     "alt": "flamingo, birds, plumage, sea, water, animal, exotic, feather, pattern, ornithology, reflection, nature, wildlife, flamingo, flamingo, flami",
+     "photographer": "anramb",
+     "photographer_url": "https://pixabay.com/users/anramb-20789083/",
+     "url": "https://pixabay.com/photos/flamingo-birds-plumage-sea-water-6126763/",
+     "thumb": "https://pixabay.com/get/g29a403a523da9e48c0cf72896187bc1f1f5b72f080c8836a1fd669491686838ca226a14bf2b9d0cc098760cb788700118fb2893fe5564dbc22a61899b6cf1d73_640.jpg",
+     "large": "https://pixabay.com/get/gf3dd5b4ad8ed2c227cc368b14a4b24daf12f17c3f204992e9afb801c159e8639635880cb93968aa646418f507209d8ef9de75dd4dd6d2896dcae6fe86d4120a2_1280.jpg",
+     "original": "https://pixabay.com/get/gf3dd5b4ad8ed2c227cc368b14a4b24daf12f17c3f204992e9afb801c159e8639635880cb93968aa646418f507209d8ef9de75dd4dd6d2896dcae6fe86d4120a2_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    }
+   ],
+   "page": 1
+  },
+  {
+   "id": "object_truck",
+   "type": "object",
+   "mode": "object",
+   "level": "A1",
+   "category": "vehicles",
+   "word": "truck",
+   "search_query": "delivery truck on a road",
+   "image_check": "truck",
+   "question": "What is this called?",
+   "answer": "This is a truck.",
+   "slow_text": "truck",
+   "label": "Truck",
+   "spelling": "truck",
+   "bengali_meaning": "ট্রাক",
+   "example": "The truck carries boxes.",
+   "photos": [
+    {
+     "id": 4408573,
+     "w": 1280,
+     "h": 853,
+     "alt": "production, facility, logistic, distribution center, transit, truck, transport, top view, industrial, semi, aerial view, heavy, depot, germa",
+     "photographer": "marcinjozwiak",
+     "photographer_url": "https://pixabay.com/users/marcinjozwiak-12652484/",
+     "url": "https://pixabay.com/photos/production-facility-logistic-4408573/",
+     "thumb": "https://pixabay.com/get/g79a250e9c79a2bdaae3ba15574dfc3212f8d50c8dd829651dc1acd96c5078c8f83fcd610a5315c5d8c4a328b4e109e44f4a176f43a3bb24630ffcc6e8e2c9a6f_640.jpg",
+     "large": "https://pixabay.com/get/g475d74c1a600a5275811a250ff6bedc5e54b2bba9669f29babeb91029c3cde4d08c92a716d7969c8e99b01833d5ba373ee2de474686dabb25b945b8b1e984d2b_1280.jpg",
+     "original": "https://pixabay.com/get/g475d74c1a600a5275811a250ff6bedc5e54b2bba9669f29babeb91029c3cde4d08c92a716d7969c8e99b01833d5ba373ee2de474686dabb25b945b8b1e984d2b_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 534577,
+     "w": 1280,
+     "h": 960,
+     "alt": "semi-trailer, truck, road, follower, transport, traffic, ride, australia, truck, truck, truck, truck, truck",
+     "photographer": "falco",
+     "photographer_url": "https://pixabay.com/users/falco-81448/",
+     "url": "https://pixabay.com/photos/semi-trailer-truck-road-follower-534577/",
+     "thumb": "https://pixabay.com/get/gf2e14eeb8d229f209d8b97985da4620030a1cceab61b2462774dc1abd0048ccfcf600f09375e8bd540fc8c488cb5f7f6_640.jpg",
+     "large": "https://pixabay.com/get/g32188f648ae73c5cbe8f9a60361c08a0aece99744478ef66f5afa4f573318c70b1581664db0c60f9157b527bec6b5c3336c48f1061e122e483976ee0b5d0f3de_1280.jpg",
+     "original": "https://pixabay.com/get/g32188f648ae73c5cbe8f9a60361c08a0aece99744478ef66f5afa4f573318c70b1581664db0c60f9157b527bec6b5c3336c48f1061e122e483976ee0b5d0f3de_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 2677373,
+     "w": 1280,
+     "h": 853,
+     "alt": "truck, freight, transportation, trailer, moving, mountains, road, semi-trailer, semi, cargo, carrier, delivery, dry van, haul, haulage, high",
+     "photographer": "chapay",
+     "photographer_url": "https://pixabay.com/users/chapay-565264/",
+     "url": "https://pixabay.com/photos/truck-freight-transportation-2677373/",
+     "thumb": "https://pixabay.com/get/g9c2cbbc789999cc196cdd7ef4e356f354693b16a64f64fb3afcd2aff5f7a62bf7928eb26c3f5be865fff67c0b3f42226a598d62f3cb95cc0ed0146449cbbef14_640.jpg",
+     "large": "https://pixabay.com/get/gb2d563e71eab1ebe25c84ca7b23114f675b8f6ca697ad10f4c4fd8d9b24eb1ec1df5770e58e7b2791720eeafa214a3b3c3a386e302db3e172de6fb48ea68ea72_1280.jpg",
+     "original": "https://pixabay.com/get/gb2d563e71eab1ebe25c84ca7b23114f675b8f6ca697ad10f4c4fd8d9b24eb1ec1df5770e58e7b2791720eeafa214a3b3c3a386e302db3e172de6fb48ea68ea72_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 4932521,
+     "w": 1280,
+     "h": 720,
+     "alt": "transport, truck, layer of the sun, nature, delivery, tractor, vehicle, road, motor, trailer, traffic, the industry, logistics, shift, comme",
+     "photographer": "rauschenberger",
+     "photographer_url": "https://pixabay.com/users/rauschenberger-4614580/",
+     "url": "https://pixabay.com/photos/transport-truck-layer-of-the-sun-4932521/",
+     "thumb": "https://pixabay.com/get/g8cfaedaea315929c343a28779eef1b46a8b30f68f3ebdc0fb4e899b43a48ad7bba412309603c9b8f3170c6273d5f26333e0e5424e896d326038b8032ec7a8f23_640.jpg",
+     "large": "https://pixabay.com/get/g5bf22bffd3da515aa8bbe0ef5b25530b8b82c3f5b6f669ce2a2842ad9d8510364012b532c108b564c9bab7ffb90577f7f6a4a8618e236ac8b015a794ded7521f_1280.jpg",
+     "original": "https://pixabay.com/get/g5bf22bffd3da515aa8bbe0ef5b25530b8b82c3f5b6f669ce2a2842ad9d8510364012b532c108b564c9bab7ffb90577f7f6a4a8618e236ac8b015a794ded7521f_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    }
+   ],
+   "page": 1
+  },
+  {
+   "id": "object_dog",
+   "type": "object",
+   "mode": "object",
+   "level": "A1",
+   "category": "animals",
+   "word": "dog",
+   "search_query": "friendly pet dog",
+   "image_check": "dog",
+   "question": "What is this called?",
+   "answer": "This is a dog.",
+   "slow_text": "dog",
+   "label": "Dog",
+   "spelling": "dog",
+   "bengali_meaning": "কুকুর",
+   "example": "The dog is playing outside.",
+   "photos": [
+    {
+     "id": 10388509,
+     "w": 1280,
+     "h": 852,
+     "alt": "border collie, dog, beach, sea, animal, close-up, nature, sand, pet, black and white, fur, dog head, playing dog, open ocean, outdoors, rain",
+     "photographer": "christels",
+     "photographer_url": "https://pixabay.com/users/christels-3741991/",
+     "url": "https://pixabay.com/photos/border-collie-dog-beach-sea-10388509/",
+     "thumb": "https://pixabay.com/get/g5eb19fb0baa105bb2be252f11a15e7cd2455de21ee30e8f6f755e671aa58565e7002ce980bdc91c8bd8c64c1c3d60b459d76eceb9f5ba09e17a83a9f0b9ff686_640.jpg",
+     "large": "https://pixabay.com/get/g248b866e5965fd8d07873997f42b756fcb5a69f746ef52cff751aa54e628ed368f000e1659c5fd6d1697cace3504d2605dcb87886403ee0f67fd7112f67422d6_1280.jpg",
+     "original": "https://pixabay.com/get/g248b866e5965fd8d07873997f42b756fcb5a69f746ef52cff751aa54e628ed368f000e1659c5fd6d1697cace3504d2605dcb87886403ee0f67fd7112f67422d6_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 8207572,
+     "w": 1280,
+     "h": 853,
+     "alt": "boxer, dog, animal, pet, canine, cute, puppy, nature, outdoors",
+     "photographer": "aiamkay",
+     "photographer_url": "https://pixabay.com/users/aiamkay-12007603/",
+     "url": "https://pixabay.com/photos/boxer-dog-animal-pet-canine-cute-8207572/",
+     "thumb": "https://pixabay.com/get/ge67feadc9f043145bb4ea357e52c316642b3b5e58ad850f413395451cb07773aa60ac180971a04d849f13f0b2e4cd7a31c16d6bd6d1de2a51ef07f14ea9f8b37_640.jpg",
+     "large": "https://pixabay.com/get/g4af1812269dacbb4740ff12861cda975b095d6199efef50af0d911ffaafb4ba06f7f7bc501c3aa72c9c157932037a17c7c2b56c317e80897862946126ab71dc9_1280.jpg",
+     "original": "https://pixabay.com/get/g4af1812269dacbb4740ff12861cda975b095d6199efef50af0d911ffaafb4ba06f7f7bc501c3aa72c9c157932037a17c7c2b56c317e80897862946126ab71dc9_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 5402611,
+     "w": 1280,
+     "h": 716,
+     "alt": "chocolate labrador, swimming, dog, puppy, swim, nature, water, pet, animal, labrador, cute, fun, lake, wet, friendly",
+     "photographer": "jatocreate",
+     "photographer_url": "https://pixabay.com/users/jatocreate-5529266/",
+     "url": "https://pixabay.com/photos/chocolate-labrador-swimming-dog-5402611/",
+     "thumb": "https://pixabay.com/get/g4f9c3a408bbe61d4c160d4729e9ab6a163db15302cf5205956748d76c4679a0592aba8b2b9915e8800f02ad07024771ca4c8557ef7b061072f3dba624229bfcf_640.jpg",
+     "large": "https://pixabay.com/get/g67cca688e2e2eea4cb7de5377d13eaea1357659d06c10c7f12511640bca3011169627f729639505a60d91e9d6b1360360030afe552db1fbb0631441e0746a823_1280.jpg",
+     "original": "https://pixabay.com/get/g67cca688e2e2eea4cb7de5377d13eaea1357659d06c10c7f12511640bca3011169627f729639505a60d91e9d6b1360360030afe552db1fbb0631441e0746a823_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    },
+    {
+     "id": 6997211,
+     "w": 1280,
+     "h": 853,
+     "alt": "dog, breed, golden retriever, animal, nature, mammal, pet, fur, canine",
+     "photographer": "Rodolphe_SGT",
+     "photographer_url": "https://pixabay.com/users/Rodolphe_SGT-14825565/",
+     "url": "https://pixabay.com/photos/dog-breed-golden-retriever-animal-6997211/",
+     "thumb": "https://pixabay.com/get/ga7e92eeeb21a9cdee72bbffb53905fee5167608d2c2b00dcec855b38d787b3d9d9f762cac7f13a1caf712148469a900bc8f4d9c33b39570abd04b74a04be8b7f_640.jpg",
+     "large": "https://pixabay.com/get/g636e7e38b4e7d186de422fe79f844128ab7d70f916739d2d7267fe8ea680b6e4b13afc21cf647a2323d6ef4f63ad694cbefe4ac1de7ad6ea7454a3c8c99a9950_1280.jpg",
+     "original": "https://pixabay.com/get/g636e7e38b4e7d186de422fe79f844128ab7d70f916739d2d7267fe8ea680b6e4b13afc21cf647a2323d6ef4f63ad694cbefe4ac1de7ad6ea7454a3c8c99a9950_1280.jpg",
+     "score": 5.713,
+     "vision": "unsure"
+    }
+   ],
+   "page": 1
   }
- ]
+ ],
+ "updated": "2026-12-05T15:34:27Z"
 }
