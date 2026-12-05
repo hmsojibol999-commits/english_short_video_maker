@@ -809,17 +809,17 @@ class HttpFlowTests(unittest.TestCase):
         self.assertNotIn("SECRET123", json.dumps(cm.exception.to_dict()))
 
     def test_pixabay_candidates_top_up_with_the_bare_word(self):
-        queries = []
+        calls = []
 
         def get(url, params=None, headers=None, timeout=None):
-            queries.append(params["q"])
+            calls.append((params["q"], params["page"]))
             narrow = params["q"] == "wood chisel tool"
             ids = range(2) if narrow else range(100, 108)       # the long query finds only two photos
             return self.Resp(200, {"hits": [self.pixabay_hit(id=i) for i in ids]})
 
         with mock.patch.object(P.requests, "get", get):
             out = P.Pixabay(key="k").candidates("wood chisel", "wood chisel tool")
-        self.assertEqual(queries, ["wood chisel tool", "wood chisel"])
+        self.assertEqual(calls, [("wood chisel tool", 1), ("wood chisel tool", 2), ("wood chisel", 1)])
         self.assertEqual(len(out), 4)
         self.assertEqual(len({o["id"] for o in out}), 4)
 
