@@ -1,0 +1,23 @@
+{
+ "state": "done",
+ "tag": "video-20261205-154251",
+ "words": [
+  "soldering iron",
+  "cabbage",
+  "flamingo"
+ ],
+ "mode": "object",
+ "level": "MIXED",
+ "theme": "green",
+ "voices": {
+  "edge": 11
+ },
+ "seconds": 96,
+ "at": "2026-12-05T15:42:51Z",
+ "flagged": [
+  "soldering iron",
+  "cabbage",
+  "flamingo"
+ ],
+ "url": "https://github.com/hmsojibol999-commits/english_short_video_maker/releases/tag/video-20261205-154251"
+}

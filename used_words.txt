@@ -85,3 +85,6 @@ tripod
 generator
 wind turbine
 router
+soldering iron
+cabbage
+flamingo

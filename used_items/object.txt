@@ -10,3 +10,6 @@ object_tripod
 object_generator
 object_wind_turbine
 object_router
+object_soldering_iron
+object_cabbage
+object_flamingo
