@@ -334,6 +334,17 @@
       </section>`;
     }
     if (TEXT_MODES.includes(cur.cand.mode)) {
+      const opts = w.options ? w.options.map((o, i) => `<li>${esc(o)} ${i === w.correct_index ? '✅' : ''}</li>`).join('') : '';
+      return `<section class="word card">
+        <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.word)}</h3></div>
+        ${opts ? `<ul>${opts}</ul>` : ''}
+        <p class="hint">Answer: ${esc(w.answer || w.correct || w.meaning)}</p>
+        ${w.rule || w.reason ? `<p class="hint">Rule: ${esc(w.rule || w.reason)}</p>` : ''}
+        ${w.example ? `<p class="hint">Example: ${esc(w.example)}</p>` : ''}
+        ${w.turns ? w.turns.map(t => `<p class="hint"><b>${esc(t.speaker)}:</b> ${esc(t.text)}</p>`).join('') : ''}
+      </section>`;
+    }
+    if (TEXT_MODES.includes(cur.cand.mode)) {
       return `<section class="word card">
         <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.preposition || w.word)}</h3></div>
         <p class="hint">Answer: ${esc(w.answer || w.correct || w.meaning)}</p>
