@@ -301,13 +301,15 @@
     if ((cur.cand.warnings || []).some((x) => x && x.code === 'vision_unavailable')) html += `<div class="notice warn"><strong>ছবি AI দিয়ে যাচাই করা হয়নি।</strong>Automatic mode-এ ছবি নিজে দেখে যাচাই করুন। প্রয়োজন হলে Home থেকে Manual review চালু করে আবার Prepare করুন।</div>`;
     html += `<div class="card"><h2>${esc(sessionTitle(s))}</h2>
       <p class="muted">${esc(MODE_BN[cur.cand.mode] || MODE_BN.object)} · ${esc(cur.cand.level || 'Mixed')}</p>
-      <p class="hint">১) ছবিতে ট্যাপ করে বাছুন। ২) তীর নিয়ে ভাবতে হবে না: না ট্যাপ করলে AI নিজেই ছবির গুরুত্বপূর্ণ অংশে তীর লাগবে কিনা ও কোথায় ঠিক করবে। চাইলে যে অংশটি দেখাতে চান সেখানে ট্যাপ করুন। ৩) চাইলে আঙুল টেনে ছবি সরান। (পাতা স্ক্রল করতে ছবির বাইরের ফাঁকা অংশে আঙুল রাখুন।)</p></div>`;
+      ${TEXT_MODES.includes(cur.cand.mode) 
+        ? '<p class="hint">নিচে আপনার লেসনগুলো দেওয়া হলো। Build চাপলে ভিডিও তৈরি হবে।</p>' 
+        : '<p class="hint">১) ছবিতে ট্যাপ করে বাছুন। ২) তীর নিয়ে ভাবতে হবে না: না ট্যাপ করলে AI নিজেই ছবির গুরুত্বপূর্ণ অংশে তীর লাগবে কিনা ও কোথায় ঠিক করবে। চাইলে যে অংশটি দেখাতে চান সেখানে ট্যাপ করুন। ৩) চাইলে আঙুল টেনে ছবি সরান। (পাতা স্ক্রল করতে ছবির বাইরের ফাঁকা অংশে আঙুল রাখুন।)</p>'}</div>`;
     cur.ui.active.forEach((ci, k) => { html += viewWord(ci, k); });
     const done = cur.ui.active.filter((ci) => !!pickOf(ci)).length;
     const n = cur.ui.active.length;
     html += `<div class="sticky"><div class="inner">
       <button class="btn primary big" data-act="build" ${!isReady() || busy ? 'disabled' : ''}>Build</button>
-      <div class="muted" style="text-align:center;margin-top:4px">${isReady() ? 'সব ঠিক আছে, Build চাপুন' : `${bn(done)}/${bn(n)} শব্দ প্রস্তুত। প্রতিটির ছবি বাছুন (তীর ঐচ্ছিক)।`}</div>
+      <div class="muted" style="text-align:center;margin-top:4px">${isReady() ? 'সব ঠিক আছে, Build চাপুন' : `${bn(done)}/${bn(n)} শব্দ প্রস্তুত। ${TEXT_MODES.includes(cur.cand.mode) ? '' : 'প্রতিটির ছবি বাছুন।'}`}</div>
     </div></div>`;
     return html;
   }
@@ -320,6 +322,17 @@
 
   function viewWord(ci, k) {
     const w = cur.cand.words[ci];
+    if (TEXT_MODES.includes(cur.cand.mode)) {
+      const opts = w.options ? w.options.map((o, i) => `<li>${esc(o)} ${i === w.correct_index ? '✅' : ''}</li>`).join('') : '';
+      return `<section class="word card">
+        <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.word)}</h3></div>
+        ${opts ? `<ul>${opts}</ul>` : ''}
+        <p class="hint">Answer: ${esc(w.answer || w.correct || w.meaning)}</p>
+        ${w.rule || w.reason ? `<p class="hint">Rule: ${esc(w.rule || w.reason)}</p>` : ''}
+        ${w.example ? `<p class="hint">Example: ${esc(w.example)}</p>` : ''}
+        ${w.turns ? w.turns.map(t => `<p class="hint"><b>${esc(t.speaker)}:</b> ${esc(t.text)}</p>`).join('') : ''}
+      </section>`;
+    }
     if (TEXT_MODES.includes(cur.cand.mode)) {
       return `<section class="word card">
         <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.preposition || w.word)}</h3></div>
