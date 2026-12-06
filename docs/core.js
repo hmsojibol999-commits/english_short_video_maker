@@ -49,6 +49,14 @@
     return seg ? `${m[1]}/${seg}` : `${m[1]}/${m[1]}.github.io`;
   }
 
+  
+  /* ---------- Short Mode Selection (v2) ---------- */
+  function buildShortSelection({ sid, theme = 'auto', mode, ids, skipped = [] }) {
+    const out = { v: 2, sid, theme, mode, ids };
+    if (skipped.length) out.x = skipped.slice(0, 30);
+    return JSON.stringify(out);
+  }
+
   /* ---------- selection sent to build.yml ---------- */
   function buildSelection({ sid, theme = 'auto', words, skipped = [] }) {
     const w = words.map((x) => {
@@ -203,7 +211,8 @@
   }
 
   const api = { VIDEO, CARD, SAFE, KB_END, clamp, coverScale, needsUpscale, baseBox, viewToImage, imageToView,
-    newSessionId, SID_RE, detectRepo, buildSelection, ERROR_MESSAGES, mapError, httpMessage, decodeB64Utf8,
+    newSessionId, SID_RE, detectRepo, buildSelection,
+    buildShortSelection, ERROR_MESSAGES, mapError, httpMessage, decodeB64Utf8,
     GitHub, GHError, round3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WC = api;

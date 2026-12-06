@@ -282,7 +282,11 @@
     return ups.concat(uniq);
   }
   const pickOf = (ci) => cur.ui.picks[ci] || null;
-  const isReady = () => cur.ui.active.every((ci) => !!pickOf(ci));   // the arrow (focus) is optional
+  const TEXT_MODES = ['grammar_quiz', 'fix_mistake', 'dialogue'];
+  const isReady = () => {
+    if (TEXT_MODES.includes(cur.cand.mode)) return cur.ui.active.length > 0;
+    return cur.ui.active.every((ci) => !!pickOf(ci));
+  };   // the arrow (focus) is optional
 
   function viewSession() {
     if (!cur) return '';
@@ -316,6 +320,14 @@
 
   function viewWord(ci, k) {
     const w = cur.cand.words[ci];
+    if (TEXT_MODES.includes(cur.cand.mode)) {
+      return `<section class="word card">
+        <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.preposition || w.word)}</h3></div>
+        <p class="hint">Answer: ${esc(w.answer || w.correct || w.meaning)}</p>
+        ${w.rule || w.reason ? `<p class="hint">Rule: ${esc(w.rule || w.reason)}</p>` : ''}
+        ${w.example ? `<p class="hint">Example: ${esc(w.example)}</p>` : ''}
+      </section>`;
+    }
     const p = pickOf(ci);
     const editing = cur.ui.editing === ci || (!p);
     const head = `<div class="word-head"><span class="no">${bn(k + 1)}</span><h3>${esc(w.word)}</h3><span class="chip">${esc(w.level || w.category || '')}</span>${p && p.focus && !editing ? '<span class="chip ok">ফোকাস ✓</span>' : ''}</div>`;
@@ -524,7 +536,13 @@
   async function doBuild() {
     if (busy || !isReady()) return;
     const words = cur.ui.active.map((ci) => ({ word: cur.cand.words[ci].word, pick: cur.ui.picks[ci] }));
-    const selection = W.buildSelection({ sid: cur.sid, theme: cfg.theme, words, skipped: cur.ui.skipped });
+    let selection;
+    if (TEXT_MODES.includes(cur.cand.mode)) {
+      const ids = cur.ui.active.map((ci) => cur.cand.words[ci].id);
+      selection = W.buildShortSelection({ sid: cur.sid, theme: cfg.theme, mode: cur.cand.mode, ids, skipped: cur.ui.skipped });
+    } else {
+      selection = W.buildSelection({ sid: cur.sid, theme: cfg.theme, words, skipped: cur.ui.skipped });
+    }
     if (selection.length > 60000) { toast('bad', 'বাছাই অনেক বড়।', 'পাতা রিফ্রেশ করে আবার চেষ্টা করুন।'); return; }
     saveSession({ id: cur.sid, status: 'building' });
     notice = null; cur.error = null; cur.build = null;
