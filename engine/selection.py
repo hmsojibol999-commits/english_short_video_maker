@@ -96,3 +96,78 @@ def parse_selection(text: str, expect_words: int | None = 3) -> Selection:
         if w and w not in skipped:
             skipped.append(w)
     return Selection(sid, theme, picks, skipped)
+
+
+# ============================================================
+# Version 2 Selection (Short Modes)
+# ============================================================
+
+from . import short_mode_bank
+
+@dataclass
+class ShortSelection:
+    sid: str
+    theme: str
+    mode: str
+    ids: list[str]
+    skipped: list = None
+
+def parse_selection_v2(d: dict) -> ShortSelection:
+    sid = str(d.get("sid", ""))
+    if not SID_RE.match(sid):
+        raise E.WCError(E.SELECTION_BAD, "bad session id", "selection")
+    
+    mode = str(d.get("mode", ""))
+    if mode not in short_mode_bank.modes():
+        raise E.WCError(E.SELECTION_BAD, f"unknown short mode: {mode}", "selection")
+    
+    raw_ids = d.get("ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise E.WCError(E.SELECTION_BAD, "no ids provided", "selection")
+    
+    ids = []
+    seen = set()
+    for raw in raw_ids:
+        item_id = str(raw)
+        if not re.fullmatch(r"[a-z0-9_]+", item_id):
+            raise E.WCError(E.SELECTION_BAD, f"invalid id format: {item_id}", "selection")
+        
+        # Verify the ID actually exists in the trusted bank for this mode
+        bank_items = short_mode_bank.items_for(mode, "mixed")
+        valid_ids = {x["id"] for x in bank_items}
+        if item_id not in valid_ids:
+            raise E.WCError(E.SELECTION_BAD, f"id not authorized for mode {mode}: {item_id}", "selection")
+        
+        if item_id in seen:
+            raise E.WCError(E.SELECTION_BAD, f"duplicate id: {item_id}", "selection")
+        seen.add(item_id)
+        ids.append(item_id)
+    
+    theme = str(d.get("theme", "auto"))
+    skipped = []
+    for x in (d.get("x") or [])[:30]:
+        w = " ".join(re.findall(r"[a-z]+", str(x).lower()))
+        if w and w not in skipped:
+            skipped.append(w)
+            
+    return ShortSelection(sid, theme, mode, ids, skipped)
+
+def parse_selection_any(text: str, expect_words: int | None = 3):
+    if len(text) > MAX_CHARS:
+        raise E.WCError(E.SELECTION_BAD, "selection too long", "selection")
+    try:
+        d = json.loads(text)
+    except json.JSONDecodeError as ex:
+        raise E.WCError(E.SELECTION_BAD, f"invalid JSON: {ex}", "selection")
+    
+    if not isinstance(d, dict):
+        raise E.WCError(E.SELECTION_BAD, "selection must be an object", "selection")
+        
+    version = d.get("v")
+    if version == 1:
+        return parse_selection(text, expect_words)
+    elif version == 2:
+        return parse_selection_v2(d)
+    else:
+        raise E.WCError(E.SELECTION_BAD, f"unsupported version: {version}", "selection")
+

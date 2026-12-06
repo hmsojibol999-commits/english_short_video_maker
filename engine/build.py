@@ -32,7 +32,7 @@ from . import render as R
 from . import tts
 from .mock import mock_photo
 from .pixabay import USER_AGENT, Pixabay
-from .selection import SID_RE, Selection, parse_selection
+from .selection import SID_RE, Selection, ShortSelection, parse_selection_any
 from .state import State
 from .timeline import WordAudio, build_timeline
 from .words import normalize
@@ -423,10 +423,14 @@ def main(argv=None) -> int:
     try:
         if not a.no_state:           # first, so that even a bad selection can be reported to the UI
             state = State(a.state_dir, a.remote or None).init()
-        sel = parse_selection(text, settings.words_per_video)
+        sel = parse_selection_any(text, settings.words_per_video)
         if sel.sid != a.session:
             raise E.WCError(E.SELECTION_BAD, "session id mismatch", "selection")
-        res = run_build(sel, settings, state, a.mock, Path(a.out), release=not a.no_release,
+        if isinstance(sel, ShortSelection):
+            from .short_build import run_short_build
+            res = run_short_build(sel, settings, state, a.mock, Path(a.out), release=not a.no_release)
+        else:
+            res = run_build(sel, settings, state, a.mock, Path(a.out), release=not a.no_release,
                         workers=a.workers or None)
         print(json.dumps(res, indent=1))
         return 0
