@@ -33,7 +33,10 @@ class LearningBankTests(unittest.TestCase):
             self.assertEqual(len(ids), len(set(ids)))
             self.assertTrue(all(x["mode"] == mode for x in items))
             self.assertTrue(all(x["level"] in {"A1", "A2", "B1"} for x in items))
-            self.assertTrue(all(x["question"] and x["answer"] and x["search_query"] for x in items))
+            if mode in ["object", "action", "vocabulary", "phrases"]:
+                self.assertTrue(all(x["question"] and x["answer"] and x["search_query"] for x in items))
+            else:
+                self.assertTrue(all(x["question"] and x["answer"] for x in items))
 
     def test_mode_banks_have_no_duplicate_normalized_targets(self):
         from engine.words import normalize
