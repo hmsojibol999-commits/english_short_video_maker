@@ -369,7 +369,10 @@ def object_answer(word: str) -> str:
     return f"This is {article} {clean}."
 
 _MODES = {"object": "Object Learning", "action": "Action Learning",
-          "vocabulary": "Useful Vocabulary", "phrases": "Everyday Phrases"}
+          "vocabulary": "Useful Vocabulary", "phrases": "Everyday Phrases",
+          "grammar_quiz": "Grammar Quiz", "fix_mistake": "Fix the Mistake",
+          "phrasal_verbs": "Phrasal Verbs", "prepositions": "Prepositions",
+          "dialogue": "Daily Dialogue"}
 
 
 def _slug(text: str) -> str:
@@ -385,6 +388,10 @@ def items_for(mode: str, level: str = "mixed", category: str | None = None) -> l
     level = (level or "mixed").upper()
     if mode not in _MODES:
         raise ValueError(f"unknown learning mode: {mode}")
+    if mode in ("grammar_quiz", "fix_mistake", "phrasal_verbs",
+                "prepositions", "dialogue"):
+        from . import short_mode_bank
+        return short_mode_bank.items_for(mode, level, category)
     out: list[dict] = []
     def add(item):
         if level not in ("MIXED", "ALL", "") and item["level"] != level:

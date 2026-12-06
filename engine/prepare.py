@@ -176,6 +176,71 @@ def build_candidates(settings, state: State, sid: str, category: str | None,
     }
 
 
+def build_text_only_candidates(settings, state: State, sid: str, mode: str,
+                                level: str, extra_used=(), total: int | None = None,
+                                seed: str = "") -> dict:
+    """Prepare text-first items without creating a Pixabay client or requesting photos."""
+    from . import short_mode_bank
+
+    if mode not in short_mode_bank.modes():
+        raise E.WCError(E.SELECTION_BAD, f"unknown short mode: {mode}", "prepare")
+
+    used_ids = set(state.read_lines(f"used_items/{mode}.txt"))
+    bad_ids = set(state.read_lines(f"bad_items/{mode}.txt"))
+    excluded_words = {normalize(value) for value in extra_used if value}
+
+    items = short_mode_bank.items_for(mode, level)
+    rng = random.Random(sid + seed + mode + level)
+    rng.shuffle(items)
+
+    queue = [
+        item for item in items
+        if item["id"] not in used_ids
+        and item["id"] not in bad_ids
+        and normalize(item["word"]) not in excluded_words
+    ]
+
+    total = total or settings.words_per_video * 2
+    selected = queue[:total]
+    need = min(settings.words_per_video, total)
+
+    if len(selected) < need:
+        raise E.WCError(
+            E.BANK_EMPTY,
+            f"not enough unused {mode} items at level {level}; "
+            f"found {len(selected)}, need {need}.",
+            "prepare",
+        )
+
+    warnings = []
+    remaining = len(queue) - len(selected)
+    if remaining < 10:
+        warnings.append({
+            "code": "bank_low",
+            "stage": "bank",
+            "detail": f"{remaining} more unused {mode} items remain in this level",
+        })
+
+    print(
+        f"[prepare] {mode}: {len(selected)} short-mode items "
+        f"(level={level}, images not handled yet)",
+        flush=True,
+    )
+
+    return {
+        "session": sid,
+        "created": _now(),
+        "category": "",
+        "source": "builtin",
+        "mode": mode,
+        "level": level.upper(),
+        "text_only": short_mode_bank.mode_is_text_only(mode),
+        "words_per_video": settings.words_per_video,
+        "warnings": warnings,
+        "words": selected,
+    }
+
+
 def build_learning_candidates(settings, state: State, sid: str, category: str | None,
                               mock: bool, extra_used=(), total: int | None = None,
                               seed: str = "", mode: str = "object",
@@ -188,6 +253,13 @@ def build_learning_candidates(settings, state: State, sid: str, category: str | 
     known_modes = learning_bank.modes()
     if mode not in known_modes:
         raise E.WCError(E.SELECTION_BAD, f"unknown learning mode: {mode}", "prepare")
+
+    from . import short_mode_bank
+    if mode in short_mode_bank.modes():
+        return build_text_only_candidates(
+            settings, state, sid, mode, level, extra_used, total, seed
+        )
+
     used_ids = set(state.read_lines(f"used_items/{mode}.txt"))
     used_words = state.read_lines("used_words.txt") if mode == "object" else []
     blocked = {normalize(w) for w in used_words + list(extra_used) if w}
