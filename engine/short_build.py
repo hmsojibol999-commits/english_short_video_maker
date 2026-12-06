@@ -1,6 +1,7 @@
 """Short-mode build pipeline (v2 selection)."""
 from __future__ import annotations
 import tempfile
+import numpy as np
 from pathlib import Path
 
 from . import short_mode_bank, tts, audio, media, quality
@@ -23,36 +24,34 @@ def run_short_build(sel: ShortSelection, settings, state, mock: bool,
         items.append(found)
 
     tl = ShortTimeline(sel.mode)
-    voice_clips = {}
-
+    
     with tempfile.TemporaryDirectory() as td:
         tdp = Path(td)
+        wav_path = tdp / "audio.wav"
         
-        # ১. টাইমলাইন ও অডিও তৈরি (মক)
+        # ১. টাইমলাইন তৈরি (আপাতত মক ডিউরেশন, পরবর্তীতে TTS থেকে আসবে)
         for item in items:
-            # এখানে প্রতিটি মোডের জন্য আলাদা টেক্সট সিকোয়েন্স থাকবে
             text_seq = _get_text_sequence(item, sel.mode)
-            for i, (key, text) in enumerate(text_seq):
-                # মক ডিউরেশন (প্রকৃত অডিও লেন্থ হবে tts থেকে)
-                dur = 3.0 
-                tl.add_event(key, text, dur)
+            for key, text in text_seq:
+                tl.add_event(key, text, 3.5)  # প্রতি স্টেপে ৩.৫ সেকেন্ড
 
         print(f"[build] Timeline created: {tl.total:.1f}s")
 
-        # ২. ভিডিও রেন্ডার
-        video_path = tdp / "video.mp4"
-        render_short_video(tl, items, sel.mode, "blue", str(video_path))
+        # ২. অডিও তৈরি (মক)
+        n = int(tl.total * C.AUDIO_RATE)
+        silent_audio = np.zeros((n, 2), dtype=np.float32)
+        media.write_wav(wav_path, silent_audio)
 
-        # ৩. অডিও মিক্স (মক)
-        wav_path = tdp / "audio.wav"
-        media.write_wav(wav_path, [0.0] * int(tl.total * C.AUDIO_RATE))
-        
-        # ৪. ফাইনাল কপি (আপাতত টেস্টের জন্য)
+        # ৩. ভিডিও রেন্ডার
+        video_path = tdp / "video.mp4"
+        render_short_video(tl, items, sel.mode, "blue", str(video_path), str(wav_path))
+
+        # ৪. ফাইনাল আউটপুট ফোল্ডারে কপি
         final_video = out_dir / "video.mp4"
         final_video.parent.mkdir(parents=True, exist_ok=True)
         final_video.write_bytes(video_path.read_bytes())
 
-    print("[build] Short-mode pipeline routing verified.")
+    print("[build] Short-mode pipeline execution completed successfully.")
     
     return {
         "state": "done",
