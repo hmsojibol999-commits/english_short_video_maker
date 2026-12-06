@@ -24,7 +24,7 @@ from engine.state import State
 
 class LearningBankTests(unittest.TestCase):
     def test_four_modes_have_separate_stable_ids_and_cefr_levels(self):
-        expected = {"object", "action", "vocabulary", "phrases"}
+        expected = {"object", "action", "vocabulary", "phrases", "grammar_quiz", "fix_mistake", "phrasal_verbs", "prepositions", "dialogue"}
         self.assertEqual(set(L.modes()), expected)
         for mode in expected:
             items = L.items_for(mode, "mixed")

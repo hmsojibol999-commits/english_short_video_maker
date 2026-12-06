@@ -703,6 +703,8 @@ _MISTAKES.extend([
      "wrong": "He don't know.", "correct": "He doesn't know.", "reason": "Use 'doesn't' with he.", "example": "She doesn't care."},
     {"id": "mistake_a1_more_taller_001", "level": "A1", "topic": "comparatives",
      "wrong": "He is more taller.", "correct": "He is taller.", "reason": "Do not use 'more' with -er.", "example": "She is smarter."},
+    {"id": "mistake_a1_dont_001", "level": "A1", "topic": "present_simple",
+     "wrong": "She don't like it.", "correct": "She doesn't like it.", "reason": "Use 'doesn't' with she.", "example": "He doesn't play tennis."},
     {"id": "mistake_a2_has_gone_001", "level": "A2", "topic": "present_perfect",
      "wrong": "She have went.", "correct": "She has gone.", "reason": "Use 'has' + past participle.", "example": "He has left."},
     {"id": "mistake_a2_better_001", "level": "A2", "topic": "comparatives",
@@ -715,8 +717,8 @@ _MISTAKES.extend([
      "wrong": "It is worth to read.", "correct": "It is worth reading.", "reason": "Use 'worth + -ing'.", "example": "It is worth trying."},
     {"id": "mistake_b1_despite_002", "level": "B1", "topic": "prepositions",
      "wrong": "Despite of the rain.", "correct": "Despite the rain.", "reason": "Use 'despite' without 'of'.", "example": "Despite the cold."},
-    {"id": "mistake_b1_look_forward_002", "level": "B1", "topic": "gerunds",
-     "wrong": "I look forward to meet you.", "correct": "I look forward to meeting you.", "reason": "Use -ing after 'look forward to'.", "example": "Looking forward to seeing you."}
+    {"id": "mistake_b1_wish_001", "level": "B1", "topic": "wish",
+     "wrong": "I wish I was taller.", "correct": "I wish I were taller.", "reason": "Use 'were' for unreal wishes with 'I'.", "example": "If I were you, I would apologize."}
 ])
 
 _PHRASALS.extend([
