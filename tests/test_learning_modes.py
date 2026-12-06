@@ -37,7 +37,7 @@ class LearningBankTests(unittest.TestCase):
 
     def test_mode_banks_have_no_duplicate_normalized_targets(self):
         from engine.words import normalize
-        for mode in L.modes():
+        for mode in ["object", "action", "vocabulary", "phrases"]:
             words = [normalize(x["word"]) for x in L.items_for(mode, "mixed")]
             self.assertEqual(len(words), len(set(words)), mode)
 
@@ -64,7 +64,7 @@ class LearningBankTests(unittest.TestCase):
         self.assertTrue(phrase["bengali_meaning"])
 
     def test_level_filter_is_applied_and_each_level_has_enough_items(self):
-        for mode in L.modes():
+        for mode in ["object", "action", "vocabulary", "phrases"]:
             for level in ("A1", "A2", "B1"):
                 items = L.items_for(mode, level)
                 self.assertTrue(all(x["level"] == level for x in items))

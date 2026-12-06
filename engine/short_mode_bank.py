@@ -473,6 +473,10 @@ _MISTAKES.extend([
 ])
 
 _PHRASALS.extend([
+    {"id": "phrasal_a2_run_out_of_001", "level": "A2", "topic": "inseparable",
+     "verb": "run", "particle": "out of", "meaning": "to have no more of something",
+     "examples": ["We ran out of milk.", "He ran out of time."], "image_query": "empty milk carton"},
+
     {"id": "phrasal_a2_give_up_001", "level": "A2", "topic": "separable",
      "verb": "give", "particle": "up",
      "meaning": "to stop trying or stop doing something",
@@ -722,6 +726,7 @@ _MISTAKES.extend([
 ])
 
 _PHRASALS.extend([
+
     {"id": "phrasal_a1_sit_down_001", "level": "A1", "topic": "inseparable",
      "verb": "sit", "particle": "down", "meaning": "to take a seat",
      "examples": ["Please sit down.", "She sat down on the sofa."], "image_query": "person sitting on a chair"},
@@ -758,12 +763,12 @@ _PHRASALS.extend([
 ])
 
 _PREPOSITIONS.extend([
-    {"id": "preposition_a1_under_002", "level": "A1", "topic": "place",
-     "preposition": "under", "meaning": "below something", "example": "The dog is under the table.", "image_query": "dog hiding under a table"},
+    {"id": "preposition_a1_over_001", "level": "A1", "topic": "place",
+     "preposition": "over", "meaning": "higher than or covering something", "example": "The bridge is over the river.", "image_query": "bridge over a river"},
     {"id": "preposition_a2_among_001", "level": "A2", "topic": "place",
      "preposition": "among", "meaning": "in the middle of a group", "example": "She is among friends.", "image_query": "person standing in a group of friends"},
-    {"id": "preposition_a2_between_002", "level": "A2", "topic": "place",
-     "preposition": "between", "meaning": "in the space separating two things", "example": "The ball is between the boxes.", "image_query": "ball sitting between two boxes"},
+    {"id": "preposition_a2_inside_001", "level": "A2", "topic": "place",
+     "preposition": "inside", "meaning": "within something", "example": "The cat is inside the box.", "image_query": "cat sitting inside a cardboard box"},
     {"id": "preposition_b1_according_001", "level": "B1", "topic": "manner",
      "preposition": "according to", "meaning": "as stated by someone", "example": "According to the map, we are lost.", "image_query": "person looking at a map"},
     {"id": "preposition_b1_because_001", "level": "B1", "topic": "reason",
