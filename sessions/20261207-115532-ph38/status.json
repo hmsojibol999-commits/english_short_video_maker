@@ -1,0 +1,12 @@
+{
+ "state": "ok",
+ "source": "builtin",
+ "warnings": [
+  {
+   "code": "images_unavailable",
+   "stage": "pixabay",
+   "detail": "no suitable photo for 5 item(s); they will be text-only: wake up, turn off, turn on, break down, pick up"
+  }
+ ],
+ "at": "2026-12-07T11:57:05Z"
+}
