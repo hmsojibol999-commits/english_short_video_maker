@@ -1,0 +1,28 @@
+{
+ "state": "done",
+ "tag": "video-20261207-121449",
+ "mode": "dialogue",
+ "level": "",
+ "words": [
+  "A short phone call with a friend",
+  "Ordering food at a restaurant",
+  "Asking a stranger for the time"
+ ],
+ "item_ids": [
+  "dialogue_a1_phone_001",
+  "dialogue_a1_restaurant_001",
+  "dialogue_a2_time_001"
+ ],
+ "theme": "yellow",
+ "voices": {
+  "edge": 20
+ },
+ "mock": false,
+ "duration": 82.23,
+ "images": [],
+ "notes": [],
+ "seconds": 89,
+ "at": "2026-12-07T12:14:49Z",
+ "flagged": [],
+ "url": "https://github.com/hmsojibol999-commits/english_short_video_maker/releases/tag/video-20261207-121449"
+}
