@@ -1,0 +1,35 @@
+{
+ "state": "done",
+ "tag": "video-20261207-120138",
+ "mode": "phrasal_verbs",
+ "level": "",
+ "words": [
+  "look after",
+  "wake up",
+  "turn off"
+ ],
+ "item_ids": [
+  "phrasal_a2_look_after_001",
+  "phrasal_a2_wake_up_001",
+  "phrasal_a1_turn_off_001"
+ ],
+ "theme": "yellow",
+ "voices": {
+  "edge": 14
+ },
+ "mock": false,
+ "duration": 42.53,
+ "images": [
+  "phrasal_a2_look_after_001"
+ ],
+ "notes": [
+  "no image for 'wake up': text-only lesson",
+  "no image for 'turn off': text-only lesson"
+ ],
+ "seconds": 51,
+ "at": "2026-12-07T12:01:38Z",
+ "flagged": [
+  "look after"
+ ],
+ "url": "https://github.com/hmsojibol999-commits/english_short_video_maker/releases/tag/video-20261207-120138"
+}
