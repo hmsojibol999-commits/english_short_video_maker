@@ -1,0 +1,242 @@
+{
+ "session": "20261207-121131-bmee",
+ "created": "2026-12-07T12:11:52Z",
+ "category": "",
+ "source": "builtin",
+ "mode": "dialogue",
+ "level": "MIXED",
+ "text_only": true,
+ "words_per_video": 3,
+ "warnings": [],
+ "words": [
+  {
+   "id": "dialogue_a1_phone_001",
+   "level": "A1",
+   "topic": "phone",
+   "scenario": "A short phone call with a friend",
+   "location": "home",
+   "turns": [
+    {
+     "speaker": "Sam",
+     "text": "Hello, this is Sam speaking."
+    },
+    {
+     "speaker": "Mia",
+     "text": "Hi Sam, it is Mia. Are you free tonight?"
+    },
+    {
+     "speaker": "Sam",
+     "text": "Yes, I am. What do you have in mind?"
+    },
+    {
+     "speaker": "Mia",
+     "text": "How about dinner at seven?"
+    }
+   ],
+   "key_phrase": "This is ... speaking.",
+   "mode": "dialogue",
+   "type": "dialogue",
+   "category": "phone",
+   "search_query": "",
+   "image_check": "",
+   "bengali_meaning": "",
+   "word": "A short phone call with a friend",
+   "question": "A short phone call with a friend",
+   "answer": "Hello, this is Sam speaking. Hi Sam, it is Mia. Are you free tonight? Yes, I am. What do you have in mind? How about dinner at seven?",
+   "label": "A short phone call with a friend",
+   "image_policy": "none",
+   "slow_text": "A short phone call with a friend",
+   "spelling": "A short phone call with a friend"
+  },
+  {
+   "id": "dialogue_a1_restaurant_001",
+   "level": "A1",
+   "topic": "restaurant",
+   "scenario": "Ordering food at a restaurant",
+   "location": "restaurant",
+   "turns": [
+    {
+     "speaker": "Waiter",
+     "text": "Welcome. Are you ready to order?"
+    },
+    {
+     "speaker": "Customer",
+     "text": "Yes, I would like the chicken, please."
+    },
+    {
+     "speaker": "Waiter",
+     "text": "Anything to drink?"
+    },
+    {
+     "speaker": "Customer",
+     "text": "Just water, thank you."
+    }
+   ],
+   "key_phrase": "I would like ..., please.",
+   "mode": "dialogue",
+   "type": "dialogue",
+   "category": "restaurant",
+   "search_query": "",
+   "image_check": "",
+   "bengali_meaning": "",
+   "word": "Ordering food at a restaurant",
+   "question": "Ordering food at a restaurant",
+   "answer": "Welcome. Are you ready to order? Yes, I would like the chicken, please. Anything to drink? Just water, thank you.",
+   "label": "Ordering food at a restaurant",
+   "image_policy": "none",
+   "slow_text": "Ordering food at a restaurant",
+   "spelling": "Ordering food at a restaurant"
+  },
+  {
+   "id": "dialogue_a2_time_001",
+   "level": "A2",
+   "topic": "daily",
+   "scenario": "Asking a stranger for the time",
+   "location": "train station",
+   "turns": [
+    {
+     "speaker": "Traveler",
+     "text": "Excuse me, could you tell me the time?"
+    },
+    {
+     "speaker": "Stranger",
+     "text": "It is half past three."
+    },
+    {
+     "speaker": "Traveler",
+     "text": "Thank you. Do you know when the next train leaves?"
+    },
+    {
+     "speaker": "Stranger",
+     "text": "In about ten minutes, on platform two."
+    }
+   ],
+   "key_phrase": "Could you tell me ... ?",
+   "mode": "dialogue",
+   "type": "dialogue",
+   "category": "daily",
+   "search_query": "",
+   "image_check": "",
+   "bengali_meaning": "",
+   "word": "Asking a stranger for the time",
+   "question": "Asking a stranger for the time",
+   "answer": "Excuse me, could you tell me the time? It is half past three. Thank you. Do you know when the next train leaves? In about ten minutes, on platform two.",
+   "label": "Asking a stranger for the time",
+   "image_policy": "none",
+   "slow_text": "Asking a stranger for the time",
+   "spelling": "Asking a stranger for the time"
+  },
+  {
+   "id": "dialogue_a2_directions_museum_001",
+   "level": "A2",
+   "topic": "travel",
+   "scenario": "Asking for directions to the museum",
+   "location": "street",
+   "turns": [
+    {
+     "speaker": "Visitor",
+     "text": "Excuse me, how do I get to the museum?"
+    },
+    {
+     "speaker": "Local",
+     "text": "Go straight and turn right at the traffic lights."
+    },
+    {
+     "speaker": "Visitor",
+     "text": "Is it far from here?"
+    },
+    {
+     "speaker": "Local",
+     "text": "No, about five minutes on foot."
+    }
+   ],
+   "key_phrase": "How do I get to ... ?",
+   "mode": "dialogue",
+   "type": "dialogue",
+   "category": "travel",
+   "search_query": "",
+   "image_check": "",
+   "bengali_meaning": "",
+   "word": "Asking for directions to the museum",
+   "question": "Asking for directions to the museum",
+   "answer": "Excuse me, how do I get to the museum? Go straight and turn right at the traffic lights. Is it far from here? No, about five minutes on foot.",
+   "label": "Asking for directions to the museum",
+   "image_policy": "none",
+   "slow_text": "Asking for directions to the museum",
+   "spelling": "Asking for directions to the museum"
+  },
+  {
+   "id": "dialogue_b1_support_001",
+   "level": "B1",
+   "topic": "work",
+   "scenario": "Calling for tech support",
+   "location": "home",
+   "turns": [
+    {
+     "speaker": "Agent",
+     "text": "How can I help you today?"
+    },
+    {
+     "speaker": "Customer",
+     "text": "My internet is not working."
+    },
+    {
+     "speaker": "Agent",
+     "text": "Have you tried restarting the router?"
+    },
+    {
+     "speaker": "Customer",
+     "text": "Yes, but it did not help."
+    }
+   ],
+   "key_phrase": "How can I help you today?",
+   "mode": "dialogue",
+   "type": "dialogue",
+   "category": "work",
+   "search_query": "",
+   "image_check": "",
+   "bengali_meaning": "",
+   "word": "Calling for tech support",
+   "question": "Calling for tech support",
+   "answer": "How can I help you today? My internet is not working. Have you tried restarting the router? Yes, but it did not help.",
+   "label": "Calling for tech support",
+   "image_policy": "none",
+   "slow_text": "Calling for tech support",
+   "spelling": "Calling for tech support"
+  },
+  {
+   "id": "dialogue_a2_directions_001",
+   "level": "A2",
+   "scenario": "Asking for directions",
+   "location": "street",
+   "turns": [
+    {
+     "speaker": "Visitor",
+     "text": "Excuse me, how do I get to the station?"
+    },
+    {
+     "speaker": "Local",
+     "text": "Go straight and turn left at the bank."
+    },
+    {
+     "speaker": "Visitor",
+     "text": "Thank you for your help."
+    }
+   ],
+   "key_phrase": "How do I get to ...?",
+   "mode": "dialogue",
+   "type": "dialogue",
+   "category": "dialogue",
+   "search_query": "",
+   "image_check": "",
+   "bengali_meaning": "",
+   "word": "Asking for directions",
+   "question": "Asking for directions",
+   "answer": "Excuse me, how do I get to the station? Go straight and turn left at the bank. Thank you for your help.",
+   "label": "Asking for directions",
+   "image_policy": "none",
+   "slow_text": "Asking for directions",
+   "spelling": "Asking for directions"
+  }
+ ]
+}
