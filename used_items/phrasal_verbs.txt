@@ -1,3 +1,6 @@
 phrasal_a2_look_after_001
 phrasal_a2_wake_up_001
 phrasal_a1_turn_off_001
+phrasal_b1_break_down_001
+phrasal_a2_give_back_001
+phrasal_a1_get_up_001

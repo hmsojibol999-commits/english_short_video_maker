@@ -1,0 +1,32 @@
+{
+ "state": "done",
+ "tag": "video-20261207-190519",
+ "mode": "phrasal_verbs",
+ "level": "",
+ "words": [
+  "break down",
+  "give back",
+  "get up"
+ ],
+ "item_ids": [
+  "phrasal_b1_break_down_001",
+  "phrasal_a2_give_back_001",
+  "phrasal_a1_get_up_001"
+ ],
+ "theme": "teal",
+ "voices": {
+  "edge": 14
+ },
+ "mock": false,
+ "duration": 41.23,
+ "images": [],
+ "notes": [
+  "no image for 'break down': text-only lesson",
+  "no image for 'give back': text-only lesson",
+  "no image for 'get up': text-only lesson"
+ ],
+ "seconds": 52,
+ "at": "2026-12-07T19:05:19Z",
+ "flagged": [],
+ "url": "https://github.com/hmsojibol999-commits/english_short_video_maker/releases/tag/video-20261207-190519"
+}
