@@ -121,7 +121,8 @@
   };
   const CATS = CATS_BY_LEVEL.mixed;
   const CAT_BN = { kitchen: 'রান্নাঘর', tools: 'যন্ত্রপাতি', office: 'অফিস', clothing: 'পোশাক', vehicles: 'যানবাহন', food: 'খাবার', home: 'বাসা', school: 'স্কুল', personal: 'ব্যক্তিগত জিনিস', travel: 'যাতায়াত', health: 'স্বাস্থ্য', animals: 'প্রাণী', birds: 'পাখি', science: 'বিজ্ঞান', buildings: 'ভবন ও স্থাপত্য', music: 'বাদ্যযন্ত্র', outdoors: 'বাইরের জিনিস', household: 'গৃহস্থালি', objects: 'অন্যান্য বস্তু', nature: 'প্রকৃতি', games: 'খেলাধুলা ও খেলা', actions: 'কাজ/Action', useful_words: 'প্রয়োজনীয় শব্দ', daily_communication: 'দৈনন্দিন কথাবার্তা' };
-  const MODE_BN = { object: 'বস্তু চেনা (Object Learning)', action: 'কাজ শেখা (Action Learning)', vocabulary: 'প্রয়োজনীয় শব্দ (Useful Vocabulary)', phrases: 'দৈনন্দিন বাক্য (Everyday Phrases)' };
+  const MODE_BN = { object: 'বস্তু চেনা (Object Learning)', action: 'কাজ শেখা (Action Learning)', vocabulary: 'প্রয়োজনীয় শব্দ (Useful Vocabulary)', phrases: 'দৈনন্দিন বাক্য (Everyday Phrases)',
+    grammar_quiz: 'ব্যাকরণ কুইজ (Grammar Quiz)', fix_mistake: 'ভুল ঠিক করুন (Fix the Mistake)', phrasal_verbs: 'ফ্রেজাল ভার্ব (Phrasal Verbs)', prepositions: 'প্রিপজিশন (Prepositions)', dialogue: 'দৈনন্দিন সংলাপ (Daily Dialogue)' };
   const STATUS_CHIP = { preparing: ['চলছে', 'run'], ready: ['প্রস্তুত', ''], building: ['Build চলছে', 'run'], done: ['ভিডিও তৈরি', 'ok'], error: ['ত্রুটি', 'bad'] };
   function sessionTitle(s) {
     const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(s.id);
@@ -185,11 +186,22 @@
 
   async function buildAutomatically(sid, cand) {
     const count = Number(cand.words_per_video || 3);
-    const chosen = (cand.words || []).filter((w) => w.photos && w.photos.length).slice(0, count);
-    if (chosen.length !== count) throw Object.assign(new Error('not-enough-auto-photos'), { handled: true,
-      err: { kind: 'bad', title: 'Automatic image selection অসম্পূর্ণ।', text: 'কিছু শব্দের জন্য যথেষ্ট ছবি পাওয়া যায়নি। Manual review চালু করে আবার চেষ্টা করুন।' } });
-    const words = chosen.map((w) => ({ word: w.word, pick: { photoId: w.photos[0].id, focus: null, offset: [0.5, 0.5] } }));
-    const selection = W.buildSelection({ sid, theme: cfg.theme, words });
+    let selection;
+    if (isShortMode(cand.mode)) {
+      const chosen = (cand.words || []).slice(0, count);
+      const withPhoto = (w) => w.photos && w.photos.length;
+      if (chosen.length !== count || (imagesRequired(cand.mode) && !chosen.every(withPhoto))) throw Object.assign(new Error('not-enough-auto-photos'), { handled: true,
+        err: { kind: 'bad', title: 'Automatic image selection অসম্পূর্ণ।', text: 'এই মোডে প্রতিটি লেসনের ছবি আবশ্যক, কিন্তু কিছুর জন্য যথেষ্ট ছবি পাওয়া যায়নি। Manual review চালু করে আবার চেষ্টা করুন।' } });
+      const images = {};
+      if (cand.mode in IMAGE_POLICY) chosen.forEach((w) => { if (withPhoto(w)) images[w.id] = { photoId: w.photos[0].id }; });
+      selection = W.buildShortSelection({ sid, theme: cfg.theme, mode: cand.mode, ids: chosen.map((w) => w.id), images });
+    } else {
+      const chosen = (cand.words || []).filter((w) => w.photos && w.photos.length).slice(0, count);
+      if (chosen.length !== count) throw Object.assign(new Error('not-enough-auto-photos'), { handled: true,
+        err: { kind: 'bad', title: 'Automatic image selection অসম্পূর্ণ।', text: 'কিছু শব্দের জন্য যথেষ্ট ছবি পাওয়া যায়নি। Manual review চালু করে আবার চেষ্টা করুন।' } });
+      const words = chosen.map((w) => ({ word: w.word, pick: { photoId: w.photos[0].id, focus: null, offset: [0.5, 0.5] } }));
+      selection = W.buildSelection({ sid, theme: cfg.theme, words });
+    }
     if (selection.length > 60000) throw new Error('selection-too-large');
     saveSession({ id: sid, status: 'building' });
     const run = await runWorkflow('build.yml', { session_id: sid, selection }, sid, 'Automatic video build চলছে…');
@@ -283,8 +295,13 @@
   }
   const pickOf = (ci) => cur.ui.picks[ci] || null;
   const TEXT_MODES = ['grammar_quiz', 'fix_mistake', 'dialogue'];
+  const IMAGE_POLICY = { phrasal_verbs: 'optional', prepositions: 'required' };   // short modes with photos
+  const isShortMode = (m) => TEXT_MODES.includes(m) || m in IMAGE_POLICY;
+  const imagesRequired = (m) => IMAGE_POLICY[m] === 'required';
   const isReady = () => {
-    if (TEXT_MODES.includes(cur.cand.mode)) return cur.ui.active.length > 0;
+    const m = cur.cand.mode;
+    if (TEXT_MODES.includes(m)) return cur.ui.active.length > 0;
+    if (m in IMAGE_POLICY) return cur.ui.active.length > 0 && (!imagesRequired(m) || cur.ui.active.every((ci) => !!pickOf(ci)));
     return cur.ui.active.every((ci) => !!pickOf(ci));
   };   // the arrow (focus) is optional
 
@@ -301,8 +318,10 @@
     if ((cur.cand.warnings || []).some((x) => x && x.code === 'vision_unavailable')) html += `<div class="notice warn"><strong>ছবি AI দিয়ে যাচাই করা হয়নি।</strong>Automatic mode-এ ছবি নিজে দেখে যাচাই করুন। প্রয়োজন হলে Home থেকে Manual review চালু করে আবার Prepare করুন।</div>`;
     html += `<div class="card"><h2>${esc(sessionTitle(s))}</h2>
       <p class="muted">${esc(MODE_BN[cur.cand.mode] || MODE_BN.object)} · ${esc(cur.cand.level || 'Mixed')}</p>
-      ${TEXT_MODES.includes(cur.cand.mode) 
-        ? '<p class="hint">নিচে আপনার লেসনগুলো দেওয়া হলো। Build চাপলে ভিডিও তৈরি হবে।</p>' 
+      ${cur.cand.mode in IMAGE_POLICY
+        ? `<p class="hint">${imagesRequired(cur.cand.mode) ? 'প্রতিটি লেসনের জন্য একটি ছবি বাছা আবশ্যক।' : 'ছবি ঐচ্ছিক: ছবি না বাছলে লেসনটি শুধু লেখা দিয়ে তৈরি হবে। বাছা ছবিতে আবার ট্যাপ করলে ছবি বাদ যাবে।'} ছবির ওপর তীর লাগে না।</p>`
+        : TEXT_MODES.includes(cur.cand.mode)
+        ? '<p class="hint">নিচে আপনার লেসনগুলো দেওয়া হলো। Build চাপলে ভিডিও তৈরি হবে।</p>'
         : '<p class="hint">১) ছবিতে ট্যাপ করে বাছুন। ২) তীর নিয়ে ভাবতে হবে না: না ট্যাপ করলে AI নিজেই ছবির গুরুত্বপূর্ণ অংশে তীর লাগবে কিনা ও কোথায় ঠিক করবে। চাইলে যে অংশটি দেখাতে চান সেখানে ট্যাপ করুন। ৩) চাইলে আঙুল টেনে ছবি সরান। (পাতা স্ক্রল করতে ছবির বাইরের ফাঁকা অংশে আঙুল রাখুন।)</p>'}</div>`;
     cur.ui.active.forEach((ci, k) => { html += viewWord(ci, k); });
     const done = cur.ui.active.filter((ci) => !!pickOf(ci)).length;
@@ -322,35 +341,28 @@
 
   function viewWord(ci, k) {
     const w = cur.cand.words[ci];
-    if (TEXT_MODES.includes(cur.cand.mode)) {
+    if (isShortMode(cur.cand.mode)) {
       const opts = w.options ? w.options.map((o, i) => `<li>${esc(o)} ${i === w.correct_index ? '✅' : ''}</li>`).join('') : '';
-      return `<section class="word card">
-        <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.word)}</h3></div>
+      const lesson = `<div class="word-head"><span class="no">${bn(k + 1)}</span><h3>${esc(w.question && TEXT_MODES.includes(cur.cand.mode) ? (w.wrong || w.scenario || w.question) : (w.word))}</h3><span class="chip">${esc(w.level || '')}</span></div>
         ${opts ? `<ul>${opts}</ul>` : ''}
-        <p class="hint">Answer: ${esc(w.answer || w.correct || w.meaning)}</p>
+        <p class="hint">${TEXT_MODES.includes(cur.cand.mode) ? 'Answer' : 'Meaning'}: ${esc(w.answer || w.correct || w.meaning)}</p>
         ${w.rule || w.reason ? `<p class="hint">Rule: ${esc(w.rule || w.reason)}</p>` : ''}
         ${w.example ? `<p class="hint">Example: ${esc(w.example)}</p>` : ''}
-        ${w.turns ? w.turns.map(t => `<p class="hint"><b>${esc(t.speaker)}:</b> ${esc(t.text)}</p>`).join('') : ''}
-      </section>`;
-    }
-    if (TEXT_MODES.includes(cur.cand.mode)) {
-      const opts = w.options ? w.options.map((o, i) => `<li>${esc(o)} ${i === w.correct_index ? '✅' : ''}</li>`).join('') : '';
-      return `<section class="word card">
-        <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.word)}</h3></div>
-        ${opts ? `<ul>${opts}</ul>` : ''}
-        <p class="hint">Answer: ${esc(w.answer || w.correct || w.meaning)}</p>
-        ${w.rule || w.reason ? `<p class="hint">Rule: ${esc(w.rule || w.reason)}</p>` : ''}
-        ${w.example ? `<p class="hint">Example: ${esc(w.example)}</p>` : ''}
-        ${w.turns ? w.turns.map(t => `<p class="hint"><b>${esc(t.speaker)}:</b> ${esc(t.text)}</p>`).join('') : ''}
-      </section>`;
-    }
-    if (TEXT_MODES.includes(cur.cand.mode)) {
-      return `<section class="word card">
-        <div class="word-head"><span class="no">${bn(k+1)}</span><h3>${esc(w.question || w.wrong || w.scenario || w.verb || w.preposition || w.word)}</h3></div>
-        <p class="hint">Answer: ${esc(w.answer || w.correct || w.meaning)}</p>
-        ${w.rule || w.reason ? `<p class="hint">Rule: ${esc(w.rule || w.reason)}</p>` : ''}
-        ${w.example ? `<p class="hint">Example: ${esc(w.example)}</p>` : ''}
-      </section>`;
+        ${w.examples ? w.examples.map((x) => `<p class="hint">Example: ${esc(x)}</p>`).join('') : ''}
+        ${w.turns ? w.turns.map((t) => `<p class="hint"><b>${esc(t.speaker)}:</b> ${esc(t.text)}</p>`).join('') : ''}
+        ${w.key_phrase ? `<p class="hint">Key phrase: ${esc(w.key_phrase)}</p>` : ''}`;
+      if (TEXT_MODES.includes(cur.cand.mode)) return `<section class="word card">${lesson}</section>`;
+      const picked = pickOf(ci);
+      const grid = thumbsFor(ci).map((t) => `<button class="thumb" data-act="pick" data-ci="${ci}" data-key="${esc(t.key)}" aria-pressed="${!!picked && picked.key === t.key}" aria-label="ছবি বাছুন">
+          <img alt="" loading="lazy" src="${esc(t.thumb)}">${picked && picked.key === t.key ? '<span class="tick">✓</span>' : ''}${badgeFor(t)}</button>`).join('');
+      return `<section class="word card">${lesson}
+        <p class="hint">${picked ? 'ছবি বাছা হয়েছে ✓' : (imagesRequired(cur.cand.mode) ? '👆 একটি ছবিতে ট্যাপ করুন (আবশ্যক)।' : (w.photos && w.photos.length ? 'ছবি ঐচ্ছিক। চাইলে একটি ছবিতে ট্যাপ করুন।' : 'এই লেসনের জন্য ছবি পাওয়া যায়নি; শুধু লেখা দিয়ে ভিডিও হবে।'))}</p>
+        ${grid ? `<div class="grid">${grid}</div>` : ''}
+        <div class="row">
+          <button class="btn small" data-act="more" data-ci="${ci}" ${busy ? 'disabled' : ''}>আরও ছবি</button>
+          <button class="btn small" data-act="skip" data-ci="${ci}" ${busy ? 'disabled' : ''}>বাদ দিন</button>
+          <label class="btn small" style="cursor:pointer">নিজের ছবি<input type="file" accept="image/*" hidden data-up="${ci}"></label>
+        </div></section>`;
     }
     const p = pickOf(ci);
     const editing = cur.ui.editing === ci || (!p);
@@ -460,6 +472,12 @@
     const t = thumbsFor(ci).find((x) => x.key === key);
     if (!t) return;
     const old = pickOf(ci);
+    if (cur.cand.mode in IMAGE_POLICY) {            // short modes: pick only, no arrow editor
+      if (old && old.key === key) { if (!imagesRequired(cur.cand.mode)) delete cur.ui.picks[ci]; }
+      else cur.ui.picks[ci] = { key, photoId: t.photoId, upload: t.upload, focus: null, offset: [0.5, 0.5] };
+      saveUI(); render(true);
+      return;
+    }
     if (old && old.key === key) return;
     cur.ui.picks[ci] = { key, photoId: t.photoId, upload: t.upload, focus: null, offset: [0.5, 0.5] };
     cur.ui.editing = ci;
@@ -548,7 +566,7 @@
       await c.putState(path, await blobB64(out.blob), `upload ${cur.sid}`);
       (cur.ui.uploads[ci] = cur.ui.uploads[ci] || []).unshift({ path, preview, w: out.w, h: out.h });
       cur.ui.picks[ci] = { key: 'u:' + path, upload: path, focus: null, offset: [0.5, 0.5] };
-      cur.ui.editing = ci;
+      cur.ui.editing = (cur.cand.mode in IMAGE_POLICY) ? null : ci;
       if (!saveUI()) { cur.ui.uploads[ci][0].preview = ''; }
       notice = null;
     } catch (e) {
@@ -561,9 +579,14 @@
     if (busy || !isReady()) return;
     const words = cur.ui.active.map((ci) => ({ word: cur.cand.words[ci].word, pick: cur.ui.picks[ci] }));
     let selection;
-    if (TEXT_MODES.includes(cur.cand.mode)) {
+    if (isShortMode(cur.cand.mode)) {
       const ids = cur.ui.active.map((ci) => cur.cand.words[ci].id);
-      selection = W.buildShortSelection({ sid: cur.sid, theme: cfg.theme, mode: cur.cand.mode, ids, skipped: cur.ui.skipped });
+      const images = {};
+      if (cur.cand.mode in IMAGE_POLICY) cur.ui.active.forEach((ci) => {
+        const p = pickOf(ci);
+        if (p) images[cur.cand.words[ci].id] = p.upload ? { upload: p.upload } : { photoId: p.photoId };
+      });
+      selection = W.buildShortSelection({ sid: cur.sid, theme: cfg.theme, mode: cur.cand.mode, ids, skipped: cur.ui.skipped, images });
     } else {
       selection = W.buildSelection({ sid: cur.sid, theme: cfg.theme, words, skipped: cur.ui.skipped });
     }

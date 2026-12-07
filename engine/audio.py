@@ -171,10 +171,21 @@ def build_mix(tl: Timeline, clips: dict, sfx: dict, settings,
     if missing:
         raise RuntimeError(f"missing audio assets: {sorted(set(missing))}")
 
+    return master_mix(voice, fx, tl.total, settings, music_dir)
+
+
+def master_mix(voice: np.ndarray, fx: np.ndarray, total_sec: float, settings,
+               music_dir: Path | None = None) -> tuple[np.ndarray, dict]:
+    """Voice clean-up, reverb, music bed with ducking, master fades, limiter and two-pass
+    loudness normalisation. `voice` and `fx` are mono tracks already placed on the
+    timeline (length == round(total_sec * SR)). Shared by every video type."""
+    n = int(round(total_sec * SR))
+    if len(voice) != n or len(fx) != n:
+        raise RuntimeError(f"audio tracks must be {n} samples long (voice {len(voice)}, fx {len(fx)})")
     voice = polish_voice(voice)
     mix = voice + reverb_tail(voice) + fx
     info = {"music": False}
-    music = load_music(music_dir, tl.total, settings.music_volume_lufs) if music_dir else None
+    music = load_music(music_dir, total_sec, settings.music_volume_lufs) if music_dir else None
     if music is not None:
         hz = 200
         act = voice_activity_envelope(voice, hz)

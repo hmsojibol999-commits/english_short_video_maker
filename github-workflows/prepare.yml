@@ -11,7 +11,7 @@ on:
         required: false
         default: ""
       mode:
-        description: "object, action, vocabulary, or phrases"
+        description: "object, action, vocabulary, phrases, grammar_quiz, fix_mistake, phrasal_verbs, prepositions, or dialogue"
         required: false
         default: "object"
       level:

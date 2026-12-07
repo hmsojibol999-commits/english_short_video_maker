@@ -428,7 +428,8 @@ def main(argv=None) -> int:
             raise E.WCError(E.SELECTION_BAD, "session id mismatch", "selection")
         if isinstance(sel, ShortSelection):
             from .short_build import run_short_build
-            res = run_short_build(sel, settings, state, a.mock, Path(a.out), release=not a.no_release)
+            res = run_short_build(sel, settings, state, a.mock, Path(a.out), release=not a.no_release,
+                                  workers=a.workers or None)
         else:
             res = run_build(sel, settings, state, a.mock, Path(a.out), release=not a.no_release,
                         workers=a.workers or None)

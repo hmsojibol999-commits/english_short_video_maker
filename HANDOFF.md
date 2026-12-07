@@ -91,3 +91,31 @@ Local verification on the user's Android/Termux environment (Python 3.13) comple
 - Automatic image mode uses the first candidate after ranking/optional vision filtering. Manual review is safer if the vision provider is unavailable or the action is visually ambiguous.
 - Do not change `words_per_video` casually; quality/layout tests and default UI are designed around three items.
 - The old legacy Prepare path remains for regression compatibility. Normal UI calls the new mode-aware path explicitly.
+
+
+---
+
+# HANDOFF - short learning modes (Grammar Quiz, Fix the Mistake, Phrasal Verbs, Prepositions, Daily Dialogue)
+
+## What changed
+- `engine/short_build.py` rewritten: real TTS (`tts.VoiceEngine`), clip-length timeline, shared `audio.master_mix`, shared encoder (`render.encode_cmd`), image collection with Vision gate, cover / contact sheet / credits / quality report / build metadata / notes, optional `gh release`, history only after success.
+- `engine/short_lesson.py` (new): pure lesson plans = what is displayed + what is spoken per step. `engine/short_timeline.py` rewritten (old `add_event` API kept). `engine/short_render.py` rewritten (auto-fit layouts, safe-zone preflight, ffmpeg stderr captured, errors as `WCError`).
+- `engine/audio.py`: tail of `build_mix` extracted into `master_mix` (behaviour of photo modes unchanged).
+- `engine/quality.py`: shared `_stream_checks`; new `check_short_video`, `check_narration`, `short_duration_range`. `check_video` results are unchanged.
+- `engine/prepare.py`: `build_image_mode_candidates` (phrasal optional / prepositions required). `engine/selection.py`: v2 `img` map, expected item count, skipped ids. `engine/short_mode_bank.py`: `image_policy`, `image_check` for image modes.
+- Frontend (`docs/app.js`, `docs/core.js`, `docs/sw.js`) and workflow descriptions already contained the five-mode UI wiring and the `img` selection format when this work was finished; they were reviewed against the engine contract and left as they were. `tests/test_short_pipeline.py` and `tests/test_core.js` already covered them.
+
+## Behaviour notes
+- Silent time: `LEAD_IN`, `CLIP_GAP`, `TAIL` in `short_timeline.py` and `THINK_SEC` in `short_lesson.py`. Everything else is real audio length.
+- Duration gate for short modes: `6*n+6` .. `30*n+10` seconds (3 items: 24-100 s). The photo modes keep their old ranges.
+- Reveal sounds are short pops/ticks/whoosh so they never cover the voice.
+- Mock builds never record history and refuse `--release`.
+- `...` in a key phrase is spoken as "something"; `_____` as "blank".
+
+## Not verified against live services
+Real Groq/edge-tts speech, live Pixabay search, Cloudflare/Groq Vision, a real `gh release create`, and the browser UI were NOT exercised. Run Prepare and Build once per mode from the app after deploying; check the quality report and the voice of the first dialogue.
+
+## Known limitations / future work
+- Long phrasal verbs with photo and two long examples shrink text to ~55 % (still legible); very long new bank items are rejected at render time with a clear error rather than overflowing.
+- Photos are static (no Ken Burns / arrow) in the short modes.
+- Bank sizes are about 24 items per mode; add more in `engine/short_mode_bank.py` (ASCII text only).

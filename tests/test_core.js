@@ -69,6 +69,29 @@ test('buildSelection is compact and the Python parser accepts it', () => {
   assert.deepEqual(out.picks[2].f, [1, 0]);
 });
 
+test('buildShortSelection (v2) without images keeps the old format and the Python parser accepts it', () => {
+  const sid = '20261021-101500-ab12';
+  const sel = W.buildShortSelection({ sid, mode: 'grammar_quiz', ids: ['grammar_a1_articles_001', 'grammar_a1_is_002', 'grammar_a1_are_001'] });
+  assert.ok(!('img' in JSON.parse(sel)));
+  const out = JSON.parse(execFileSync('python3', [path.join(__dirname, 'parse_sel_any.py'), '3'], { cwd: root, input: sel }));
+  assert.equal(out.mode, 'grammar_quiz');
+  assert.equal(out.ids.length, 3);
+  assert.deepEqual(out.images, {});
+});
+
+test('buildShortSelection carries photo choices for the image modes', () => {
+  const sid = '20261021-101500-ab12';
+  const ids = ['preposition_a1_on_001', 'preposition_a1_under_001', 'preposition_a2_between_001'];
+  const sel = W.buildShortSelection({ sid, mode: 'prepositions', ids, images: {
+    [ids[0]]: { photoId: 77 }, [ids[1]]: { upload: `sessions/${sid}/uploads/a.jpg` }, [ids[2]]: { photoId: 5 } } });
+  const out = JSON.parse(execFileSync('python3', [path.join(__dirname, 'parse_sel_any.py'), '3'], { cwd: root, input: sel }));
+  assert.deepEqual(out.images[ids[0]], { p: 77 });
+  assert.deepEqual(out.images[ids[1]], { u: `sessions/${sid}/uploads/a.jpg` });
+  assert.throws(() => execFileSync('python3', [path.join(__dirname, 'parse_sel_any.py'), '3'], { cwd: root, stdio: 'pipe',
+    input: W.buildShortSelection({ sid, mode: 'grammar_quiz', ids: ['grammar_a1_articles_001', 'grammar_a1_is_002', 'grammar_a1_are_001'],
+      images: { grammar_a1_articles_001: { photoId: 1 } } }) }));   // text-only mode rejects photos
+});
+
 test('session ids and repo detection', () => {
   const id = W.newSessionId(new Date(Date.UTC(2026, 9, 21, 9, 5, 7)), () => 0.5);
   assert.match(id, /^20261021-090507-[0-9a-z]{4}$/);

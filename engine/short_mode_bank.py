@@ -217,6 +217,17 @@ def mode_is_text_only(mode: str) -> bool:
     return mode in TEXT_ONLY_MODES
 
 
+def image_policy(mode: str) -> str:
+    """'none' (text only), 'optional' or 'required' for a short learning mode."""
+    if mode in IMAGE_REQUIRED_MODES:
+        return "required"
+    if mode in IMAGE_OPTIONAL_MODES:
+        return "optional"
+    if mode in TEXT_ONLY_MODES:
+        return "none"
+    raise ValueError(f"Unknown short video mode: {mode}")
+
+
 def _video_strings(item: dict):
     """Yield every string intended to appear in the rendered video."""
     for key in ("question", "rule", "example", "wrong", "correct", "reason",
@@ -338,6 +349,10 @@ def items_for(mode: str, level: str = "mixed", category: str | None = None) -> l
             item["answer"] = " ".join(turn["text"] for turn in item["turns"])
             item["label"] = item["scenario"]
 
+        if mode in IMAGE_REQUIRED_MODES or mode in IMAGE_OPTIONAL_MODES:
+            # the Vision check judges the photo against this description
+            item["image_check"] = item.get("image_query", "")
+        item["image_policy"] = image_policy(mode)
         item["slow_text"] = item["word"]
         item["spelling"] = item["word"]
         selected.append(item)

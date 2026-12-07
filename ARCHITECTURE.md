@@ -109,3 +109,8 @@ Not testable offline: real Groq / Pixabay / GitHub Actions / `gh release` / edge
 - Pixabay results are cached as metadata for at least 24 hours. No permanent image bank or bulk image download is maintained.
 - The answer-reveal chime and sparkle audio events were removed to keep the first pronunciation clear; visual sparkles and other SFX remain.
 - `HANDOFF.md` documents the new data shape, workflows, tests and remaining limitations.
+
+
+## Short modes pipeline
+
+selection v2 -> `short_build.run_short_build` -> `collect_images` (policy: none / optional / required) -> `short_lesson.plan_video` (display blocks + narration clips) -> `VoiceEngine.render` per clip -> `short_timeline.build_short_timeline` (real clip durations) -> `audio.master_mix` -> `short_render.render_short_video` (`render.encode_cmd`) -> `quality.check_short_video` -> outputs -> optional `build.publish_release` -> `persist_history`.

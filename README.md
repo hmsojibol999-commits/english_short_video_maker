@@ -50,3 +50,32 @@ Run the full suite with `python -m unittest discover -s tests -v`. A real build 
 - `engine/learning_bank.py` — mode-specific content and CEFR levels.
 - `engine/state.py` — persistent history, sessions and API metadata cache.
 - `tests/` — Python and browser-core tests.
+
+## Short learning modes (Grammar Quiz, Fix the Mistake, Phrasal Verbs, Prepositions, Daily Dialogue)
+
+Five additional modes run through the same production engine as the photo modes (same `VoiceEngine`, audio mix, encoder settings, quality gate, Release publishing and history):
+
+| Mode | Shown on screen | Photo |
+| --- | --- | --- |
+| Grammar Quiz | question + all 3 options (the one being read is highlighted), your-turn countdown, correct answer, rule, example | none |
+| Fix the Mistake | incorrect sentence, countdown, corrected sentence, why, example | none |
+| Phrasal Verbs | phrasal verb, meaning, both examples | optional (video is text-only if none is found) |
+| Prepositions | preposition, meaning, example | **required** (clear error if missing or rejected) |
+| Daily Dialogue | scenario, each turn separately with the speaker name, key phrase | none |
+
+Timing comes from the real length of every generated voice clip (`engine/short_timeline.py`); the only fixed silent time is step padding and the 2-second your-turn pause. A TTS failure stops the build with `tts_failed`; there is no silent or fake-audio fallback. Mock builds (`--mock`) use synthetic tones, are labelled as such and can never be published.
+
+Dialogue speakers use the two existing voice slots (question / answer). If the configured voices for both slots are the same (the default `config.yaml`), each turn is introduced by the speaker name so listeners can still tell who speaks. Set different `voice_question`/`voice_answer` **and** `edge_voice_question`/`edge_voice_answer` for two distinct voices.
+
+Selection format (`build.yml`, version 2): `{"v":2,"sid":"...","mode":"prepositions","ids":["preposition_a1_on_001",...],"img":{"preposition_a1_on_001":{"p":123456}},"x":[...]}`. `img` is optional and only allowed for `phrasal_verbs` and `prepositions` (`p` = Pixabay id, `u` = uploaded path). Version 1 selections are unchanged.
+
+Outputs of a short build: `video.mp4`, `cover.jpg`, `contact-sheet.jpg`, `credits.json`, `quality-report.json`, `build-metadata.json`, `notes.md`. History is written only after a successful build (and successful Release): `used_items/<mode>.txt`, `bad_items/<mode>.txt`; intro/outro voice clips are cached on the `state` branch (`audio-cache/`).
+
+Commands:
+
+```bash
+python -m py_compile engine/*.py
+python -m unittest discover -s tests -v          # includes tests/test_short_pipeline.py (needs ffmpeg)
+node --check docs/app.js && node --check docs/core.js && node --test tests/test_core.js
+WORDCLIP_PRESET=veryfast python -m engine.build --session SID --selection @sel.json --mock --no-state --no-release --out out
+```

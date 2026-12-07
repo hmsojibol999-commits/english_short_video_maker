@@ -223,7 +223,7 @@ def build_text_only_candidates(settings, state: State, sid: str, mode: str,
 
     print(
         f"[prepare] {mode}: {len(selected)} short-mode items "
-        f"(level={level}, images not handled yet)",
+        f"(level={level}, text only)",
         flush=True,
     )
 
@@ -241,6 +241,89 @@ def build_text_only_candidates(settings, state: State, sid: str, mode: str,
     }
 
 
+def build_image_mode_candidates(settings, state: State, sid: str, mode: str, level: str,
+                                mock: bool, extra_used=(), total: int | None = None,
+                                seed: str = "") -> dict:
+    """Candidates for the image modes, using the existing Pixabay client (24 h metadata cache,
+    duplicate prevention in Pixabay.candidates) and the existing Vision filter.
+
+    * phrasal_verbs - image OPTIONAL: an item whose photos cannot be found (no key, rate limit,
+      no match, Vision rejects them) stays in the list as a text-only lesson; a warning says so.
+    * prepositions - image REQUIRED: an item without enough validated photos is dropped; if
+      too few items remain the run fails with a clear error (never a silent text-only video).
+    """
+    from . import short_mode_bank
+
+    policy = short_mode_bank.image_policy(mode)
+    if policy not in ("optional", "required"):
+        raise E.WCError(E.SELECTION_BAD, f"{mode} does not use images", "prepare")
+    used_ids = set(state.read_lines(f"used_items/{mode}.txt"))
+    bad_ids = set(state.read_lines(f"bad_items/{mode}.txt"))
+    excluded = {normalize(v) for v in extra_used if v}
+    items = short_mode_bank.items_for(mode, level)
+    random.Random(sid + seed + mode + level).shuffle(items)
+    queue = [it for it in items if it["id"] not in used_ids and it["id"] not in bad_ids
+             and normalize(it["word"]) not in excluded]
+    total = total or settings.words_per_video * 2
+    need = min(settings.words_per_video, total)
+
+    px = Pixabay(mock=mock, cache_dir=state.p("pixabay-cache"))
+    use_vision = vision_on(settings, mock)
+    want_pool = VISION_POOL if use_vision else PHOTOS_PER_WORD
+    min_photos = MIN_PHOTOS if use_vision else PHOTOS_PER_WORD
+    warnings: list = []
+    if bool(getattr(settings, "vision_check", True)) and not mock and not use_vision:
+        warnings.append({"code": "vision_unavailable", "stage": "vision",
+                         "detail": "no vision provider credentials are configured; "
+                                   "Pixabay photos were not AI-verified"})
+    out, dropped, textonly, tried = [], [], [], 0
+    while queue and len(out) < total and tried < MAX_TRIED:
+        it = queue.pop(0)
+        tried += 1
+        target = it.get("image_check") or it["word"]
+        photos, reason = [], ""
+        if not (it.get("search_query") or "").strip():
+            reason = "no image description for this item"
+        else:
+            try:
+                photos = px.candidates(target, it["search_query"], page=1, want=want_pool)
+                if use_vision and len(photos) >= min_photos:
+                    photos = vision_filter(settings, target, photos, PHOTOS_PER_WORD, warnings)
+                if len(photos) < min_photos:
+                    reason = f"only {len(photos)} usable photos"
+                    photos = []
+            except E.WCError as ex:
+                if policy == "required":
+                    raise                        # a required image cannot be skipped silently
+                reason = f"{ex.code}: {ex.detail[:120]}"
+                photos = []
+        if photos:
+            out.append({**it, "photos": photos, "page": 1, "image_available": True})
+        elif policy == "optional":
+            out.append({**it, "photos": [], "page": 1, "image_available": False})
+            textonly.append(it["word"])
+            print(f"[prepare] {it['id']}: no photo ({reason}); text-only lesson", flush=True)
+        else:
+            dropped.append(it["word"])
+            print(f"[prepare] drop {it['id']}: {reason}", flush=True)
+    if len(out) < need:
+        raise E.WCError(E.PIXABAY_EMPTY if policy == "required" else E.BANK_EMPTY,
+                        f"only {len(out)} usable {mode} items found (need {need}); "
+                        f"{len(dropped)} skipped because suitable Pixabay photos were unavailable: "
+                        f"{', '.join(dropped[:10])}", "prepare")
+    if textonly:
+        warnings.append({"code": "images_unavailable", "stage": "pixabay",
+                         "detail": f"no suitable photo for {len(textonly)} item(s); they will be "
+                                   f"text-only: {', '.join(textonly[:8])}"})
+    if len(queue) < 10:
+        warnings.append({"code": "bank_low", "stage": "bank",
+                         "detail": f"{len(queue)} more unused {mode} items remain in this level"})
+    print(f"[prepare] {mode}: {len(out)} items, image policy {policy}", flush=True)
+    return {"session": sid, "created": _now(), "category": "", "source": "builtin", "mode": mode,
+            "level": level.upper(), "text_only": False, "image_policy": policy,
+            "words_per_video": settings.words_per_video, "warnings": warnings, "words": out}
+
+
 def build_learning_candidates(settings, state: State, sid: str, category: str | None,
                               mock: bool, extra_used=(), total: int | None = None,
                               seed: str = "", mode: str = "object",
@@ -256,9 +339,12 @@ def build_learning_candidates(settings, state: State, sid: str, category: str | 
 
     from . import short_mode_bank
     if mode in short_mode_bank.modes():
-        return build_text_only_candidates(
-            settings, state, sid, mode, level, extra_used, total, seed
-        )
+        if short_mode_bank.image_policy(mode) == "none":
+            return build_text_only_candidates(
+                settings, state, sid, mode, level, extra_used, total, seed
+            )
+        return build_image_mode_candidates(settings, state, sid, mode, level, mock,
+                                           extra_used, total, seed)
 
     used_ids = set(state.read_lines(f"used_items/{mode}.txt"))
     used_words = state.read_lines("used_words.txt") if mode == "object" else []

@@ -51,8 +51,16 @@
 
   
   /* ---------- Short Mode Selection (v2) ---------- */
-  function buildShortSelection({ sid, theme = 'auto', mode, ids, skipped = [] }) {
+  // images (optional): { <item id>: { photoId } | { upload } } for the image modes only
+  function buildShortSelection({ sid, theme = 'auto', mode, ids, skipped = [], images = null }) {
     const out = { v: 2, sid, theme, mode, ids };
+    if (images && Object.keys(images).length) {
+      out.img = {};
+      Object.keys(images).forEach((id) => {
+        const im = images[id];
+        out.img[id] = im.upload ? { u: im.upload } : { p: im.photoId };
+      });
+    }
     if (skipped.length) out.x = skipped.slice(0, 30);
     return JSON.stringify(out);
   }
