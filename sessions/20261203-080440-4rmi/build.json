@@ -1,7 +1,0 @@
-{
- "state": "error",
- "code": "render_failed",
- "detail": "operands could not be broadcast together with shapes (1742399,) (1742400,) ",
- "stage": "build",
- "at": "2026-12-03T08:20:29Z"
-}
