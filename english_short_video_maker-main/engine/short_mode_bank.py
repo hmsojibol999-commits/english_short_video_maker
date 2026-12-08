@@ -232,78 +232,73 @@ def _video_strings(item: dict):
     """Yield every string intended to appear in the rendered video."""
     for key in ("question", "rule", "example", "wrong", "correct", "reason",
                 "meaning", "verb", "particle", "preposition", "scenario",
-                "key_phrase", "explain", "tip", "common_mistake", "contrast"):
+                "key_phrase") + OPTIONAL_FIELDS:
         value = item.get(key)
         if isinstance(value, str) and value:
             yield value
-    for key in ("options", "examples"):
-        values = item.get(key, [])
-        if isinstance(values, list):
-            yield from (value for value in values if isinstance(value, str))
-    turns = item.get("turns", [])
-    if isinstance(turns, list):
-        for turn in turns:
-            if isinstance(turn, dict):
-                for key in ("speaker", "text"):
-                    if isinstance(turn.get(key), str):
-                        yield turn[key]
+    for value in item.get("options", []):
+        yield value
+    for value in item.get("examples", []):
+        yield value
+    for turn in item.get("turns", []):
+        yield turn["speaker"]
+        yield turn["text"]
+
+
+OPTIONAL_FIELDS = ("explain", "tip", "common_mistake", "contrast")
+OPTIONAL_MAX = 160
 
 
 def validate_item(mode: str, item: dict) -> list[str]:
     errors = []
-    if not isinstance(item, dict):
-        return ["Item must be an object"]
-    for key in ("explain", "tip", "common_mistake", "contrast"):
-        value = item.get(key)
-        if value is not None and (not isinstance(value, str) or not value.strip()):
-            errors.append(f"{key} must be a non-empty string when provided")
     if mode not in MODES:
         return [f"Unknown mode: {mode}"]
 
-    item_id = item.get("id")
-    if not isinstance(item_id, str) or not re.fullmatch(r"[a-z0-9_]+", item_id):
+    if not item.get("id") or not re.fullmatch(r"[a-z0-9_]+", item["id"]):
         errors.append("Missing or invalid stable ID")
     if item.get("level") not in LEVELS:
         errors.append("Invalid CEFR level")
 
-    def required_strings(*keys):
-        for key in keys:
-            value = item.get(key)
-            if not isinstance(value, str) or not value.strip():
-                errors.append(f"Missing {key}")
-
     if mode == "grammar_quiz":
-        required_strings("question", "rule", "example")
-        options = item.get("options")
-        if not isinstance(options, list) or len(options) != 3 or not all(
-                isinstance(x, str) and x.strip() for x in options):
+        if not item.get("question"):
+            errors.append("Missing question")
+        if len(item.get("options", [])) != 3:
             errors.append("Grammar quiz must have exactly 3 options")
         if item.get("correct_index") not in (0, 1, 2):
             errors.append("correct_index must select exactly one option")
+        if not item.get("rule") or not item.get("example"):
+            errors.append("Missing grammar rule or example")
 
     elif mode == "fix_mistake":
-        required_strings("wrong", "correct", "reason", "example")
+        for key in ("wrong", "correct", "reason", "example"):
+            if not item.get(key):
+                errors.append(f"Missing {key}")
 
     elif mode == "phrasal_verbs":
-        required_strings("verb", "particle", "meaning")
-        examples = item.get("examples")
-        if not isinstance(examples, list) or len(examples) != 2 or not all(
-                isinstance(x, str) and x.strip() for x in examples):
+        if not item.get("verb") or not item.get("particle") or not item.get("meaning"):
+            errors.append("Missing phrasal verb fields")
+        if len(item.get("examples", [])) != 2:
             errors.append("Phrasal verb must have exactly 2 examples")
 
     elif mode == "prepositions":
-        required_strings("preposition", "meaning", "example", "image_query")
+        for key in ("preposition", "meaning", "example", "image_query"):
+            if not item.get(key):
+                errors.append(f"Missing {key}")
 
     elif mode == "dialogue":
-        required_strings("scenario", "key_phrase")
-        turns = item.get("turns")
-        if not isinstance(turns, list) or len(turns) < 2:
+        if not item.get("scenario") or not item.get("key_phrase"):
+            errors.append("Missing dialogue scenario or key phrase")
+        turns = item.get("turns", [])
+        if len(turns) < 2:
             errors.append("Dialogue must have at least 2 turns")
-        elif any(not isinstance(turn, dict) or
-                 not isinstance(turn.get("speaker"), str) or not turn["speaker"].strip() or
-                 not isinstance(turn.get("text"), str) or not turn["text"].strip()
-                 for turn in turns):
-            errors.append("Dialogue turn is missing speaker or text")
+        for turn in turns:
+            if not turn.get("speaker") or not turn.get("text"):
+                errors.append("Dialogue turn is missing speaker or text")
+                break
+
+    for key in OPTIONAL_FIELDS:
+        if key in item and (not isinstance(item[key], str) or not 0 < len(item[key].strip()) <= OPTIONAL_MAX):
+            errors.append(f"{key} must be 1-{OPTIONAL_MAX} characters of text")
 
     for value in _video_strings(item):
         if not value.isascii():
@@ -311,6 +306,50 @@ def validate_item(mode: str, item: dict) -> list[str]:
             break
 
     return errors
+
+
+def _decorate(mode: str, original: dict) -> dict:
+    """Add the derived fields every consumer of an item expects."""
+    item = dict(original)
+    item["mode"] = mode
+    item["type"] = mode
+    item["category"] = item.get("topic", mode)
+    item["search_query"] = item.get("image_query", "")
+    item["image_check"] = ""
+    item["bengali_meaning"] = ""
+
+    if mode == "grammar_quiz":
+        item["word"] = item["question"]
+        item["answer"] = item["options"][item["correct_index"]]
+        item["label"] = item["answer"]
+    elif mode == "fix_mistake":
+        item["word"] = item["wrong"]
+        item["question"] = "Find the mistake:"
+        item["answer"] = item["correct"]
+        item["label"] = item["correct"]
+    elif mode == "phrasal_verbs":
+        item["word"] = item["verb"] + " " + item["particle"]
+        item["question"] = "What does this phrasal verb mean?"
+        item["answer"] = item["meaning"]
+        item["label"] = item["word"]
+    elif mode == "prepositions":
+        item["word"] = item["preposition"]
+        item["question"] = "Choose the correct preposition:"
+        item["answer"] = item["preposition"]
+        item["label"] = item["preposition"]
+    else:
+        item["word"] = item["scenario"]
+        item["question"] = item["scenario"]
+        item["answer"] = " ".join(turn["text"] for turn in item["turns"])
+        item["label"] = item["scenario"]
+
+    if mode in IMAGE_REQUIRED_MODES or mode in IMAGE_OPTIONAL_MODES:
+        # the Vision check judges the photo against this description
+        item["image_check"] = item.get("image_query", "")
+    item["image_policy"] = image_policy(mode)
+    item["slow_text"] = item["word"]
+    item["spelling"] = item["word"]
+    return item
 
 
 def items_for(mode: str, level: str = "mixed", category: str | None = None) -> list[dict]:
@@ -326,51 +365,86 @@ def items_for(mode: str, level: str = "mixed", category: str | None = None) -> l
     for original in items:
         if level not in ("MIXED", "ALL", "") and original["level"] != level:
             continue
-        item = dict(original)
-        if category and item.get("topic") != category:
+        if category and original.get("topic") != category:
             continue
-
-        item["mode"] = mode
-        item["type"] = mode
-        item["category"] = item.get("topic", mode)
-        item["search_query"] = item.get("image_query", "")
-        item["image_check"] = ""
-        item["bengali_meaning"] = ""
-
-        if mode == "grammar_quiz":
-            item["word"] = item["question"]
-            item["answer"] = item["options"][item["correct_index"]]
-            item["label"] = item["answer"]
-        elif mode == "fix_mistake":
-            item["word"] = item["wrong"]
-            item["question"] = "Find the mistake:"
-            item["answer"] = item["correct"]
-            item["label"] = item["correct"]
-        elif mode == "phrasal_verbs":
-            item["word"] = item["verb"] + " " + item["particle"]
-            item["question"] = "What does this phrasal verb mean?"
-            item["answer"] = item["meaning"]
-            item["label"] = item["word"]
-        elif mode == "prepositions":
-            item["word"] = item["preposition"]
-            item["question"] = "Choose the correct preposition:"
-            item["answer"] = item["preposition"]
-            item["label"] = item["preposition"]
-        else:
-            item["word"] = item["scenario"]
-            item["question"] = item["scenario"]
-            item["answer"] = " ".join(turn["text"] for turn in item["turns"])
-            item["label"] = item["scenario"]
-
-        if mode in IMAGE_REQUIRED_MODES or mode in IMAGE_OPTIONAL_MODES:
-            # the Vision check judges the photo against this description
-            item["image_check"] = item.get("image_query", "")
-        item["image_policy"] = image_policy(mode)
-        item["slow_text"] = item["word"]
-        item["spelling"] = item["word"]
-        selected.append(item)
+        selected.append(_decorate(mode, original))
 
     return selected
+
+
+# ------------------------------------------------------------------ custom scripts
+# field -> maximum length. A list is written as (count_min, count_max, length of each).
+SCRIPT_SCHEMA = {
+    "grammar_quiz": {"question": 90, "options": (3, 3, 30), "rule": 120, "example": 90},
+    "fix_mistake": {"wrong": 90, "correct": 90, "reason": 120, "example": 90},
+    "phrasal_verbs": {"verb": 16, "particle": 16, "meaning": 100, "examples": (2, 2, 80)},
+    "prepositions": {"preposition": 20, "meaning": 100, "example": 90, "image_query": 100},
+    "dialogue": {"scenario": 70, "key_phrase": 60, "turns": (2, 6, 90)},
+}
+MAX_SCRIPT_ITEMS = 10
+
+
+def _text_ok(value, limit: int) -> bool:
+    return isinstance(value, str) and 0 < len(value.strip()) <= limit and value.isascii()
+
+
+def load_script_items(mode: str, raw) -> tuple:
+    """(decorated items, errors) for a user-written script; same rules as the bank."""
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_SCRIPT_ITEMS:
+        return [], [f"'items' must be a list of 1-{MAX_SCRIPT_ITEMS} items"]
+    items, errors, seen = [], [], set()
+    for n, entry in enumerate(raw, 1):
+        found = []
+        if not isinstance(entry, dict):
+            errors.append(f"item {n}: must be an object")
+            continue
+        if not isinstance(entry.get("id"), str) or not re.fullmatch(r"[a-z0-9_]{1,60}", entry["id"]):
+            found.append("id must use a-z, 0-9 and _")
+        elif entry["id"] in seen:
+            found.append("duplicate id")
+        if entry.get("level") not in LEVELS:
+            found.append("level must be A1, A2 or B1")
+        clean = {"id": entry.get("id"), "level": entry.get("level"), "topic": "custom"}
+        for key, rule in SCRIPT_SCHEMA[mode].items():
+            value = entry.get(key)
+            if not isinstance(rule, tuple):
+                if not _text_ok(value, rule):
+                    found.append(f"{key} must be 1-{rule} ASCII characters")
+                else:
+                    clean[key] = " ".join(value.split())
+                continue
+            lo, hi, limit = rule
+            if not isinstance(value, list) or not lo <= len(value) <= hi:
+                found.append(f"{key} must be a list of {lo}-{hi} entries")
+            elif key == "turns":
+                if all(isinstance(t, dict) and _text_ok(t.get("speaker"), 16)
+                       and _text_ok(t.get("text"), limit) for t in value):
+                    clean[key] = [{"speaker": t["speaker"].strip(), "text": t["text"].strip()} for t in value]
+                else:
+                    found.append(f"each turn needs speaker (max 16) and text (max {limit}), ASCII")
+            elif all(_text_ok(v, limit) for v in value):
+                clean[key] = [v.strip() for v in value]
+            else:
+                found.append(f"{key}: each entry must be 1-{limit} ASCII characters")
+        if mode == "grammar_quiz":
+            ci = entry.get("correct_index")
+            if type(ci) is not int or ci not in (0, 1, 2):
+                found.append("correct_index must be 0, 1 or 2")
+            clean["correct_index"] = ci
+        for key in OPTIONAL_FIELDS:
+            if entry.get(key) not in (None, ""):
+                if _text_ok(entry[key], OPTIONAL_MAX):
+                    clean[key] = entry[key].strip()
+                else:
+                    found.append(f"{key} must be 1-{OPTIONAL_MAX} ASCII characters")
+        if not found:
+            found = validate_item(mode, clean)
+        if found:
+            errors += [f"item {n}: {e}" for e in found]
+        else:
+            seen.add(clean["id"])
+            items.append(_decorate(mode, clean))
+    return items, errors
 
 
 def validate_bank() -> list[str]:

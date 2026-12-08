@@ -36,12 +36,14 @@ categories: [kitchen, tools, garden, office, bathroom, clothing, furniture, toys
 # Voice speed (edge-tts). Too fast? make the numbers more negative, e.g. "-20%".
 edge_rate: "-10%"
 edge_rate_long: "-16%"
-# Short-mode explanation narration (Groq Orpheus tags / slower edge-tts rate).
-short_fps: 30                       # short modes only: 30 or 60; output remains 1080x1920
-short_explain_edge_rate: "-14%"
-short_explain_atempo: 0.92
-short_explain_vocal_tags: true
-short_explain_vocal_tag: "[thoughtful]"
 
 # Arrow: when you do not tap the picture, the AI decides if an arrow is needed and where.
 auto_arrow: true
+
+# ---- Short learning modes only (grammar quiz, fix the mistake, phrasal verbs, prepositions, dialogue)
+fps: 30                       # 30 or 60 (60 = smoother animation, slower build). Output stays 1080x1920.
+subtitles: true               # subtitle pill for narration that is not already on screen
+explain_rate: "-18%"          # edge-tts speed for explanations (more negative = slower)
+explain_tempo: 0.95           # Groq voice: 1.0 = unchanged, 0.95 = a little slower
+explain_pause: 0.30           # pause between explanation sentences, seconds
+explain_vocal_tag: "friendly" # Groq Orpheus vocal direction for explanations; "" = off

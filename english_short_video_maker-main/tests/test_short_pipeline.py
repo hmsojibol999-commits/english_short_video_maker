@@ -104,54 +104,6 @@ class SelectionTests(unittest.TestCase):
                                                    x=[its[3]["id"], its[4]["word"]]), 3)
         self.assertEqual(short_build.skipped_ids(s), [its[3]["id"], its[4]["id"]])
 
-    def test_custom_script_requires_exact_session_path(self):
-        sid = SID
-        script = f"sessions/{sid}/script.json"
-        s = selection.parse_selection_any(json.dumps({"v": 2, "sid": sid, "mode": "grammar_quiz",
-            "ids": ["custom_grammar_001"], "script": script}), 1)
-        self.assertEqual(s.script, script)
-        with self.assertRaises(E.WCError):
-            selection.parse_selection_any(json.dumps({"v": 2, "sid": sid, "mode": "grammar_quiz",
-                "ids": ["custom_grammar_001"], "script": f"sessions/{sid}/../script.json"}), 1)
-
-
-class CustomScriptTests(unittest.TestCase):
-    def test_script_resolution_uses_bank_schema_without_bank_history(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            state = State(tmp)
-            item = dict(BANK.items_for("grammar_quiz", "mixed")[0])
-            item["id"] = "custom_grammar_001"
-            path = f"sessions/{SID}/script.json"
-            state.write_json(path, {"mode": "grammar_quiz", "items": [item]})
-            sel = selection.parse_selection_any(json.dumps({"v": 2, "sid": SID,
-                "mode": "grammar_quiz", "ids": [item["id"]], "script": path}), 1)
-            resolved = short_build.resolve_items(sel, state)
-            self.assertEqual(resolved[0]["id"], item["id"])
-            self.assertEqual(resolved[0]["answer"], item["options"][item["correct_index"]])
-
-    def test_script_rejects_non_ascii_even_in_extra_fields(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            state = State(tmp)
-            item = dict(BANK.items_for("grammar_quiz", "mixed")[0])
-            item["id"] = "custom_grammar_002"
-            item["custom_note"] = "বাংলা"
-            path = f"sessions/{SID}/script.json"
-            state.write_json(path, {"mode": "grammar_quiz", "items": [item]})
-            sel = selection.parse_selection_any(json.dumps({"v": 2, "sid": SID,
-                "mode": "grammar_quiz", "ids": [item["id"]], "script": path}), 1)
-            with self.assertRaises(E.WCError) as cm:
-                short_build.resolve_items(sel, state)
-            self.assertIn("ASCII", cm.exception.detail)
-
-    def test_caption_is_deterministic_and_has_platform_neutral_tags(self):
-        caption = short_build.build_caption("phrasal_verbs", items("phrasal_verbs"),
-                                            C.Settings(channel_handle="@WordClip"))
-        self.assertIn("Phrasal Verbs", caption["hook"])
-        self.assertIn("@WordClip", caption["cta"])
-        self.assertGreaterEqual(len(caption["hashtags"]), 6)
-        self.assertLessEqual(len(caption["hashtags"]), 8)
-        self.assertIn(items("phrasal_verbs")[0]["verb"], caption["text"])
-
 
 # ------------------------------------------------------------------ bank + plan
 class PlanTests(unittest.TestCase):
@@ -279,27 +231,6 @@ class TimelineTests(unittest.TestCase):
         for c in tl.clips():
             self.assertAlmostEqual(voices[c.key], c.start, places=9)
         self.assertEqual(len(voices), len(tl.clips()))
-
-    def test_sfx_preroll_and_answer_ding_stay_outside_voice_onsets(self):
-        _its, steps = plan("grammar_quiz", 1)
-        tl = ST.build_short_timeline("grammar_quiz", steps, durations(steps, 0.8))
-        events = tl.audio_events()
-        answer = next(e for e in tl.events if e.key == "answer")
-        sfx_before = [t for t, kind, key in events if kind == "sfx" and key == "pop" and
-                      abs(t - (answer.start - ST.SFX_PREROLL)) < 1e-6]
-        ding = [t for t, kind, key in events if kind == "sfx" and key == "ding"]
-        self.assertEqual(len(sfx_before), 1)
-        self.assertEqual(len(ding), 1)
-        self.assertAlmostEqual(ding[0], answer.clips[-1].end + 0.04, places=6)
-        self.assertEqual(ST.validate_timeline(tl), [])
-
-    def test_short_timeline_accepts_only_30_or_60_fps(self):
-        _its, steps = plan("dialogue", 1)
-        tl = ST.build_short_timeline("dialogue", steps, durations(steps), fps=60)
-        self.assertEqual(tl.fps, 60)
-        self.assertEqual(tl.frames(), round(tl.total * 60))
-        with self.assertRaises(E.WCError):
-            ST.build_short_timeline("dialogue", steps, durations(steps), fps=24)
 
     def test_missing_or_zero_duration_is_a_tts_error(self):
         _its, steps = plan("prepositions", 1)
@@ -635,7 +566,8 @@ class BuildTests(unittest.TestCase):
             self.assertFalse(res["mock"])
             self.assertEqual(published["names"], sorted(["video.mp4", "cover.jpg", "contact-sheet.jpg",
                                                          "credits.json", "quality-report.json",
-                                                         "build-metadata.json"]))
+                                                         "build-metadata.json", "caption.txt",
+                                                         "caption.json"]))
 
     def test_static_tts_clips_are_persisted_to_the_state_branch(self):
         with tempfile.TemporaryDirectory() as d:

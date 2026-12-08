@@ -396,7 +396,8 @@ def _render_index(i: int) -> bytes:
     return _SCENE.frame(i).tobytes()          # type: ignore[union-attr]
 
 
-def encode_cmd(audio_wav: str, out_path: str, preset: str = C.PRESET, crf: int = C.CRF, fps: int = C.FPS) -> list:
+def encode_cmd(audio_wav: str, out_path: str, preset: str = C.PRESET, crf: int = C.CRF,
+               fps: int = C.FPS) -> list:
     return [
         "ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{C.W}x{C.H}", "-r", str(fps), "-i", "-", "-i", audio_wav,

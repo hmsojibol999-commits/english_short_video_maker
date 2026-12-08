@@ -52,8 +52,9 @@
   
   /* ---------- Short Mode Selection (v2) ---------- */
   // images (optional): { <item id>: { photoId } | { upload } } for the image modes only
-  function buildShortSelection({ sid, theme = 'auto', mode, ids, skipped = [], images = null, script = null }) {
+  function buildShortSelection({ sid, theme = 'auto', mode, ids, skipped = [], images = null, script = '' }) {
     const out = { v: 2, sid, theme, mode, ids };
+    if (script) out.script = script;
     if (images && Object.keys(images).length) {
       out.img = {};
       Object.keys(images).forEach((id) => {
@@ -62,122 +63,103 @@
       });
     }
     if (skipped.length) out.x = skipped.slice(0, 30);
-    if (script) out.script = script;
     return JSON.stringify(out);
   }
 
-  /* ---------- custom short-mode scripts (text only) ---------- */
+  /* ---------- custom scripts (mirrors SCRIPT_SCHEMA in engine/short_mode_bank.py) ---------- */
+  // number = max length of one string; [min, max, length] = list
   const SCRIPT_SCHEMA = {
-    grammar_quiz: {
-      fields: 'id, level, question, options (exactly 3 strings), correct_index (0, 1 or 2), rule, example',
-      example: { id: 'grammar_a1_present_001', level: 'A1', question: 'She _____ a book now.',
-        options: ['read', 'is reading', 'reads'], correct_index: 1,
-        rule: 'Use the present continuous for actions happening now.', example: 'She is reading a book now.' },
-    },
-    fix_mistake: {
-      fields: 'id, level, wrong, correct, reason, example',
-      example: { id: 'fix_a1_third_person_001', level: 'A1', wrong: 'He go to school.',
-        correct: 'He goes to school.', reason: 'Use -s with he, she and it in the present simple.',
-        example: 'She works at a bank.' },
-    },
-    phrasal_verbs: {
-      fields: 'id, level, verb, particle, meaning, examples (exactly 2 strings)',
-      example: { id: 'phrasal_a2_give_up_001', level: 'A2', verb: 'give', particle: 'up',
-        meaning: 'to stop trying', examples: ['Do not give up.', 'He gave up smoking.'] },
-    },
-    prepositions: {
-      fields: 'id, level, preposition, meaning, example, image_query',
-      example: { id: 'preposition_a1_on_001', level: 'A1', preposition: 'on',
-        meaning: 'touching the top surface of something', example: 'The book is on the table.',
-        image_query: 'a book on a table' },
-    },
-    dialogue: {
-      fields: 'id, level, scenario, location, turns (at least 2 objects with speaker and text), key_phrase',
-      example: { id: 'dialogue_a1_cafe_001', level: 'A1', scenario: 'Ordering at a cafe', location: 'cafe',
-        turns: [{ speaker: 'Customer', text: 'Can I have a cup of tea, please?' },
-          { speaker: 'Staff', text: 'Of course. Anything else?' }], key_phrase: 'Can I have ... please?' },
-    },
+    grammar_quiz: { question: 90, options: [3, 3, 30], rule: 120, example: 90 },
+    fix_mistake: { wrong: 90, correct: 90, reason: 120, example: 90 },
+    phrasal_verbs: { verb: 16, particle: 16, meaning: 100, examples: [2, 2, 80] },
+    prepositions: { preposition: 20, meaning: 100, example: 90, image_query: 100 },
+    dialogue: { scenario: 70, key_phrase: 60, turns: [2, 6, 90] },
   };
-  const OPTIONAL_SCRIPT_FIELDS = ['explain', 'tip', 'common_mistake', 'contrast'];
-  const SCRIPT_LEVELS = ['A1', 'A2', 'B1'];
-  const SCRIPT_MODE_FIELDS = {
-    grammar_quiz: ['question', 'rule', 'example'], fix_mistake: ['wrong', 'correct', 'reason', 'example'],
-    phrasal_verbs: ['verb', 'particle', 'meaning'], prepositions: ['preposition', 'meaning', 'example', 'image_query'],
-    dialogue: ['scenario', 'key_phrase'],
+  const OPTIONAL_FIELDS = ['explain', 'tip', 'common_mistake', 'contrast'];
+  const SCRIPT_EXAMPLES = {
+    grammar_quiz: { question: 'She _____ to school every day.', options: ['go', 'goes', 'going'], correct_index: 1, rule: 'Use -s or -es with he, she, and it.', example: 'He goes to work by bus.' },
+    fix_mistake: { wrong: 'She are happy.', correct: 'She is happy.', reason: "Use 'is' with he, she, and it.", example: 'He is ready.' },
+    phrasal_verbs: { verb: 'give', particle: 'up', meaning: 'to stop trying', examples: ["Don't give up.", 'He gave up smoking.'] },
+    prepositions: { preposition: 'under', meaning: 'below something', example: 'The cat is under the table.', image_query: 'cat under a table' },
+    dialogue: { scenario: 'Buying a coffee', key_phrase: 'Can I get ... ?', turns: [{ speaker: 'Barista', text: 'Hi, what can I get you?' }, { speaker: 'Customer', text: 'Can I get a latte, please?' }] },
   };
-  function buildScriptPrompt(mode, count, level = 'mixed') {
-    const spec = SCRIPT_SCHEMA[mode];
-    if (!spec) return '';
-    const n = Math.max(1, Math.min(10, Number(count) || 3));
-    const target = String(level || 'mixed').toUpperCase();
-    const levelRule = target === 'MIXED' ? 'Use a balanced mix of A1, A2 and B1.' : `Set every item's level to ${target}.`;
-    const sample = JSON.stringify({ items: [spec.example] }, null, 2);
+
+  function scriptPrompt(mode, count = 3, level = 'A2') {
+    const schema = SCRIPT_SCHEMA[mode];
+    const rules = Object.keys(schema).map((k) => (Array.isArray(schema[k])
+      ? `- ${k}: ${schema[k][0] === schema[k][1] ? schema[k][0] : schema[k][0] + '-' + schema[k][1]} entries, each at most ${schema[k][2]} characters${k === 'turns' ? ' of "text", plus "speaker" (at most 16)' : ''}`
+      : `- ${k}: at most ${schema[k]} characters`));
+    if (mode === 'grammar_quiz') rules.push('- correct_index: 0, 1 or 2 (position of the only correct option)', '- question: mark the gap with _____');
+    const example = { mode, items: [Object.assign({ id: 'custom_1', level }, SCRIPT_EXAMPLES[mode], { tip: 'One short, practical tip.' })] };
     return [
-      'Write an English short-video script for WordClip Studio.',
-      `Mode: ${mode}. Return exactly ${n} items in a JSON object with this shape: {"items": [...]}.`,
-      levelRule,
-      `Each item must use these required fields: ${spec.fields}.`,
-      `Optional fields: ${OPTIONAL_SCRIPT_FIELDS.join(', ')}. Omit them when not needed.`,
-      'Rules: ASCII characters only; use natural, accurate, concise English; do not include Bengali or emoji;',
-      'do not include animation, layout, subtitle, audio, sound or rendering instructions; do not add Markdown fences;',
-      'use a unique lowercase id containing only a-z, 0-9 and underscores; level must be A1, A2 or B1;',
-      'follow the item schema exactly and provide only JSON. For dialogue, use at least two turns.',
-      'One valid example:', sample,
-      'Now produce the complete script with exactly the requested number of items.',
+      `Write ${count} original English lesson item(s) for a short video. Mode: ${mode}. CEFR level: ${level}.`,
+      'Reply with JSON only (no markdown, no comments), exactly in this shape:',
+      JSON.stringify(example, null, 1),
+      '', 'Fields:', ...rules,
+      `- id: unique, only a-z 0-9 _ ; level: "${level}"`,
+      `- optional (delete if not useful), at most 160 characters each: ${OPTIONAL_FIELDS.join(', ')}`,
+      '', 'Rules:',
+      '- Plain ASCII English only: straight quotes, no emoji, no other languages.',
+      '- Natural, correct, family-friendly English. Exactly one right answer where there is a choice.',
+      '- Text only: do not describe animations, sounds, layouts or subtitles.',
     ].join('\n');
   }
-  function validateCustomScript(mode, source, expectedCount) {
-    const errors = [];
-    const spec = SCRIPT_SCHEMA[mode];
-    if (!spec) return { ok: false, errors: ['এই learning mode-এ custom script ব্যবহার করা যাবে না।'], items: [] };
+
+  const toAscii = (v) => String(v).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...').replace(/\u00A0/g, ' ');
+
+  /* -> { ok, items, errors } ; errors are Bengali */
+  function validateScript(mode, text) {
+    const fail = (...errors) => ({ ok: false, items: [], errors });
+    const schema = SCRIPT_SCHEMA[mode];
+    if (!schema) return fail('এই মোডে নিজের স্ক্রিপ্ট দেওয়া যায় না।');
+    const raw = String(text || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '');
+    if (!raw) return fail('স্ক্রিপ্ট খালি। আগে JSON পেস্ট করুন বা ফাইল দিন।');
+    if (raw.length > 30000) return fail('স্ক্রিপ্ট অনেক বড়।');
     let data;
-    if (typeof source === 'string' && source.length > 512000) {
-      return { ok: false, errors: ['Script file সর্বোচ্চ ৫০০ KB হতে পারবে।'], items: [] };
+    try { data = JSON.parse(raw); } catch (e) { return fail('JSON ঠিক নেই (কমা, ব্র্যাকেট বা উদ্ধৃতি চিহ্ন দেখুন): ' + e.message); }
+    if (data && !Array.isArray(data)) {
+      if (data.mode && data.mode !== mode) return fail(`স্ক্রিপ্টটি অন্য মোডের (${data.mode})। উপরে সঠিক মোড বাছুন।`);
+      data = data.items;
     }
-    try { data = typeof source === 'string' ? JSON.parse(source) : source; }
-    catch (e) { return { ok: false, errors: ['JSON ফরম্যাট ঠিক নেই। কমা, উদ্ধৃতি চিহ্ন ও বন্ধনী পরীক্ষা করুন।'], items: [] }; }
-    if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.items)) {
-      return { ok: false, errors: ['ফাইলের মূল অংশে items নামের একটি array থাকতে হবে।'], items: [] };
-    }
-    const items = data.items;
-    const count = Math.max(1, Math.min(10, Number(expectedCount) || 3));
-    if (items.length !== count) errors.push(`ঠিক ${count}টি item দিন। এখন আছে ${items.length}টি।`);
-    const seen = new Set();
-    const ascii = (v) => {
-      if (typeof v === 'string') return /^[\x00-\x7F]*$/.test(v);
-      if (Array.isArray(v)) return v.every(ascii);
-      if (v && typeof v === 'object') return Object.keys(v).every((k) => ascii(k) && ascii(v[k]));
-      return true;
-    };
-    if (data.mode !== undefined && data.mode !== mode) errors.push('JSON-এর mode নির্বাচিত learning mode-এর সঙ্গে মিলছে না।');
-    if (!ascii(data)) errors.push('সব script text ASCII English হতে হবে; বাংলা অক্ষর বা emoji সরান।');
-    items.forEach((it, ix) => {
-      const prefix = `Item ${ix + 1}: `;
-      if (!it || typeof it !== 'object' || Array.isArray(it)) { errors.push(prefix + 'প্রতিটি item object হতে হবে।'); return; }
-      if (typeof it.id !== 'string' || !/^[a-z0-9_]+$/.test(it.id)) errors.push(prefix + 'id ছোট হাতের a-z, 0-9 ও underscore দিয়ে লিখুন।');
-      else if (seen.has(it.id)) errors.push(prefix + 'id একাধিকবার ব্যবহার করা যাবে না।');
-      else seen.add(it.id);
-      if (!SCRIPT_LEVELS.includes(it.level)) errors.push(prefix + 'level অবশ্যই A1, A2 বা B1 হতে হবে।');
-      const required = SCRIPT_MODE_FIELDS[mode];
-      required.forEach((key) => {
-        const v = it[key];
-        if (typeof v !== 'string' || !v.trim()) errors.push(prefix + `${key} ফিল্ডটি লিখুন।`);
-      });
-      OPTIONAL_SCRIPT_FIELDS.forEach((key) => {
-        if (it[key] !== undefined && (typeof it[key] !== 'string' || !it[key].trim())) errors.push(prefix + `${key} ফিল্ডটি ফাঁকা রাখা যাবে না।`);
+    if (!Array.isArray(data) || !data.length || data.length > 10) return fail('"items" তালিকায় ১ থেকে ১০টি item থাকতে হবে।');
+    const errors = [], ids = new Set();
+    const items = data.map((entry, i) => {
+      const where = `item ${i + 1}`;
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { errors.push(`${where}: এটি { } অবজেক্ট হতে হবে।`); return null; }
+      const out = { id: entry.id || `custom_${i + 1}`, level: entry.level || 'A2' };
+      if (typeof out.id !== 'string' || !/^[a-z0-9_]{1,60}$/.test(out.id)) errors.push(`${where}: id-তে শুধু a-z, 0-9 ও _ চলবে।`);
+      else if (ids.has(out.id)) errors.push(`${where}: একই id দুবার আছে (${out.id})।`);
+      ids.add(out.id);
+      if (!['A1', 'A2', 'B1'].includes(out.level)) errors.push(`${where}: level হবে A1, A2 বা B1।`);
+      const str = (v, max, name) => {
+        const t = typeof v === 'string' ? toAscii(v).trim() : '';
+        if (!t) errors.push(`${where}: "${name}" নেই বা খালি।`);
+        else if (!/^[\x20-\x7E]*$/.test(t)) errors.push(`${where}: "${name}"-এ শুধু ইংরেজি অক্ষর (ASCII) চলবে।`);
+        else if (t.length > max) errors.push(`${where}: "${name}" সর্বোচ্চ ${max} অক্ষর (এখন ${t.length})।`);
+        return t;
+      };
+      Object.keys(schema).forEach((k) => {
+        const rule = schema[k], v = entry[k];
+        if (!Array.isArray(rule)) { out[k] = str(v, rule, k); return; }
+        const [lo, hi, max] = rule;
+        if (!Array.isArray(v) || v.length < lo || v.length > hi) { errors.push(`${where}: "${k}"-তে ${lo === hi ? lo : lo + '-' + hi}টি জিনিস লাগবে।`); return; }
+        out[k] = k === 'turns'
+          ? v.map((t) => ({ speaker: str(t && t.speaker, 16, 'speaker'), text: str(t && t.text, max, 'text') }))
+          : v.map((x) => str(x, max, k));
       });
       if (mode === 'grammar_quiz') {
-        if (!Array.isArray(it.options) || it.options.length !== 3 || !it.options.every((x) => typeof x === 'string' && x.trim())) errors.push(prefix + 'options-এ ঠিক ৩টি উত্তর দিন।');
-        if (![0, 1, 2].includes(it.correct_index)) errors.push(prefix + 'correct_index অবশ্যই 0, 1 বা 2 হবে।');
-      } else if (mode === 'phrasal_verbs') {
-        if (!Array.isArray(it.examples) || it.examples.length !== 2 || !it.examples.every((x) => typeof x === 'string' && x.trim())) errors.push(prefix + 'examples-এ ঠিক ২টি বাক্য দিন।');
-      } else if (mode === 'dialogue') {
-        if (!Array.isArray(it.turns) || it.turns.length < 2 || !it.turns.every((t) => t && typeof t.speaker === 'string' && t.speaker.trim() && typeof t.text === 'string' && t.text.trim())) errors.push(prefix + 'turns-এ speaker ও text-সহ অন্তত ২টি সংলাপ দিন।');
+        if (![0, 1, 2].includes(entry.correct_index)) errors.push(`${where}: correct_index হবে 0, 1 বা 2।`);
+        out.correct_index = entry.correct_index;
       }
-      if (!ascii(it)) errors.push(prefix + 'সব script text ASCII English হতে হবে; বাংলা অক্ষর বা emoji সরান।');
+      OPTIONAL_FIELDS.forEach((k) => { if (entry[k] != null && entry[k] !== '') out[k] = str(entry[k], 160, k); });
+      return out;
     });
-    return { ok: errors.length === 0, errors, items };
+    return errors.length ? fail(...errors.slice(0, 8)) : { ok: true, items, errors: [] };
   }
+
+  const utf8B64 = (s) => (typeof Buffer !== 'undefined' ? Buffer.from(s, 'utf8').toString('base64')
+    : btoa(unescape(encodeURIComponent(s))));
 
   /* ---------- selection sent to build.yml ---------- */
   function buildSelection({ sid, theme = 'auto', words, skipped = [] }) {
@@ -334,7 +316,7 @@
 
   const api = { VIDEO, CARD, SAFE, KB_END, clamp, coverScale, needsUpscale, baseBox, viewToImage, imageToView,
     newSessionId, SID_RE, detectRepo, buildSelection,
-    buildShortSelection, buildScriptPrompt, validateCustomScript, ERROR_MESSAGES, mapError, httpMessage, decodeB64Utf8,
+    buildShortSelection, SCRIPT_SCHEMA, scriptPrompt, validateScript, utf8B64, ERROR_MESSAGES, mapError, httpMessage, decodeB64Utf8,
     GitHub, GHError, round3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WC = api;

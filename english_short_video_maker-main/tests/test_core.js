@@ -200,34 +200,21 @@ test('checkToken reports each permission separately', async () => {
   assert.match(r[1].hint, /Actions/);
 });
 
-
-test('custom short-script prompt and browser validation', () => {
-  const prompt = W.buildScriptPrompt('grammar_quiz', 3, 'A1');
-  assert.match(prompt, /exactly 3 items/);
-  assert.match(prompt, /ASCII characters only/);
-  const good = { items: [
-    { id: 'grammar_a1_custom_001', level: 'A1', question: 'She _____ now.',
-      options: ['read', 'is reading', 'reads'], correct_index: 1,
-      rule: 'Use present continuous for an action happening now.', example: 'She is reading now.' },
-  ] };
-  const valid = W.validateCustomScript('grammar_quiz', good, 1);
-  assert.equal(valid.ok, true);
-  assert.equal(valid.items[0].id, 'grammar_a1_custom_001');
-  const invalid = W.validateCustomScript('grammar_quiz', JSON.stringify({ items: [
-    { ...good.items[0], question: 'সে এখন পড়ছে।' },
-  ] }), 1);
-  assert.equal(invalid.ok, false);
-  assert.ok(invalid.errors.some((x) => x.includes('ASCII')));
-  const wrongMode = W.validateCustomScript('grammar_quiz', { mode: 'dialogue', items: good.items }, 1);
-  assert.equal(wrongMode.ok, false);
-  assert.ok(wrongMode.errors.some((x) => x.includes('mode')));
-});
-
-test('custom selection v2 includes the pinned script path without changing normal v2', () => {
-  const sid = '20261021-101500-ab12';
-  const path = `sessions/${sid}/script.json`;
-  const sel = JSON.parse(W.buildShortSelection({ sid, mode: 'grammar_quiz',
-    ids: ['grammar_custom_001'], script: path }));
-  assert.equal(sel.script, path);
-  assert.equal(sel.v, 2);
+test('custom script: valid, fenced, curly quotes; errors in Bengali; selection carries the path', () => {
+  const item = { question: 'He \u2019_____ here.', options: ['a', 'b', 'c'], correct_index: 0, rule: 'R.', example: 'E.' };
+  const ok = W.validateScript('grammar_quiz', '```json\n' + JSON.stringify({ items: [item] }) + '\n```');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.items[0].id, 'custom_1');
+  assert.equal(ok.items[0].question, "He '_____ here.");
+  const bad = W.validateScript('grammar_quiz', JSON.stringify([{ ...item, options: ['a'] }]));
+  assert.equal(bad.ok, false);
+  assert.match(bad.errors[0], /options/);
+  assert.match(W.validateScript('dialogue', 'nope').errors[0], /JSON/);
+  for (const mode of Object.keys(W.SCRIPT_SCHEMA)) {
+    const prompt = W.scriptPrompt(mode, 3, 'A2');
+    const example = prompt.slice(prompt.indexOf('{'), prompt.indexOf('\n\nFields:'));
+    assert.equal(W.validateScript(mode, example).ok, true, mode);
+  }
+  const sel = JSON.parse(W.buildShortSelection({ sid: 's-123456', mode: 'dialogue', ids: ['custom_1'], script: 'sessions/s-123456/script.json' }));
+  assert.equal(sel.script, 'sessions/s-123456/script.json');
 });

@@ -110,6 +110,8 @@ def parse_selection(text: str, expect_words: int | None = 3) -> Selection:
 # Selections made before "img" existed stay valid. p = Pixabay photo id, u = uploaded
 # path on the state branch (exactly one per item). "x" holds skipped item ids (or, for
 # compatibility with the v1 UI, skipped words).
+# "script" is optional: "sessions/<sid>/script.json". The ids then name items of that
+# script (checked at build time) instead of bank items; any count 1..10 is allowed.
 
 from . import short_mode_bank
 
@@ -125,7 +127,7 @@ class ShortSelection:
     ids: list[str]
     skipped: list = None
     images: dict = None     # item id -> {"p": int} or {"u": str}; None/{} = no photos chosen
-    script: str | None = None  # exact state-branch path for a user-supplied text script
+    script: str = ""        # state-branch path of a user-written script ("" = built-in bank)
 
 
 def _parse_short_images(raw, sid: str, mode: str, ids: list) -> dict:
@@ -168,29 +170,27 @@ def parse_selection_v2(d: dict, expect_words: int | None = None) -> ShortSelecti
     if mode not in short_mode_bank.modes():
         raise E.WCError(E.SELECTION_BAD, f"unknown short mode: {mode}", "selection")
 
+    script = d.get("script")
+    if script is not None and script != f"sessions/{sid}/script.json":
+        raise E.WCError(E.SELECTION_BAD, "bad script path", "selection")
+
     raw_ids = d.get("ids")
     if not isinstance(raw_ids, list) or not raw_ids:
         raise E.WCError(E.SELECTION_BAD, "no ids provided", "selection")
     if len(raw_ids) > MAX_SHORT_IDS:
         raise E.WCError(E.SELECTION_BAD, f"too many ids (max {MAX_SHORT_IDS})", "selection")
-    if expect_words and len(raw_ids) != expect_words:
+    if expect_words and not script and len(raw_ids) != expect_words:
         raise E.WCError(E.SELECTION_BAD,
                         f"expected {expect_words} items, got {len(raw_ids)}", "selection")
 
-    script = d.get("script")
-    if script is not None:
-        if not isinstance(script, str) or script != f"sessions/{sid}/script.json":
-            raise E.WCError(E.SELECTION_BAD, "custom script path must be sessions/<sid>/script.json", "selection")
-        valid_ids = None
-    else:
-        # Without a script, keep the existing trusted-bank ID authorization unchanged.
-        valid_ids = {x["id"] for x in short_mode_bank.items_for(mode, "mixed")}
+    # Only ids that exist in the trusted bank for this mode are accepted.
+    valid_ids = {x["id"] for x in short_mode_bank.items_for(mode, "mixed")}
     ids, seen = [], set()
     for raw in raw_ids:
         item_id = str(raw)
         if not ID_RE.fullmatch(item_id):
             raise E.WCError(E.SELECTION_BAD, f"invalid id format: {item_id}", "selection")
-        if valid_ids is not None and item_id not in valid_ids:
+        if not script and item_id not in valid_ids:
             raise E.WCError(E.SELECTION_BAD, f"id not authorized for mode {mode}: {item_id}", "selection")
         if item_id in seen:
             raise E.WCError(E.SELECTION_BAD, f"duplicate id: {item_id}", "selection")
@@ -201,13 +201,13 @@ def parse_selection_v2(d: dict, expect_words: int | None = None) -> ShortSelecti
     skipped = []
     for x in (d.get("x") or [])[:30]:
         raw = str(x)
-        w = raw if ID_RE.fullmatch(raw) and (valid_ids is None or raw in valid_ids) else \
+        w = raw if (ID_RE.fullmatch(raw) and raw in valid_ids) else \
             " ".join(re.findall(r"[a-z]+", raw.lower()))
         if w and w not in skipped:
             skipped.append(w)
 
     images = _parse_short_images(d.get("img"), sid, mode, ids)
-    return ShortSelection(sid, theme, mode, ids, skipped, images, script)
+    return ShortSelection(sid, theme, mode, ids, [] if script else skipped, images, script or "")
 
 
 def parse_selection_any(text: str, expect_words: int | None = 3):

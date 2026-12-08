@@ -175,6 +175,7 @@ class VoiceEngine:
         self.engines_used: dict = {}                 # engine -> clip count
         self.used_files: list = []                   # (text, cached path)
         self.fallback_notes: list = []
+        self.style = ""                              # "explain" (set per clip by short modes)
 
     # -- helpers
     def _key(self, engine: str, voice: str, text: str, extra: str = "") -> str:
@@ -184,12 +185,11 @@ class VoiceEngine:
     def _count(self, engine: str) -> None:
         self.engines_used[engine] = self.engines_used.get(engine, 0) + 1
 
-    def _vocal(self, text: str, role: str, slow: bool = False) -> str:
+    def _vocal(self, text: str, role: str) -> str:
         text = calm_text(text)
-        if slow and role == "answer" and getattr(self.s, "short_explain_vocal_tags", True):
-            tag = str(getattr(self.s, "short_explain_vocal_tag", "[thoughtful]") or "").strip()
-            if tag:
-                return f"{tag} {text}"
+        tag = str(getattr(self.s, "explain_vocal_tag", "") or "").strip("[] ")
+        if self.style == "explain" and tag and "orpheus" in self.s.tts_model and "english" in self.s.tts_model:
+            return f"[{tag}] {text}"
         if self.s.use_vocal_tags:
             return f"[cheerful] {text}"
         return text
@@ -211,7 +211,7 @@ class VoiceEngine:
         last_err: Exception | None = None
         for engine, voice in engines:
             try:
-                raw = self._render_engine(engine, voice, text, role, slow=slow)
+                raw = self._render_engine(engine, voice, text, role)
             except E.WCError as ex:
                 last_err = ex
                 if engine == "groq":
@@ -228,18 +228,20 @@ class VoiceEngine:
                 continue
             self._count(engine)
             if slow:
-                raw = media.atempo(raw, float(getattr(self.s, "short_explain_atempo", 0.92)))
+                raw = media.atempo(raw, C.SLOW_ATEMPO)
+            tempo = float(getattr(self.s, "explain_tempo", 1.0))
+            if self.style == "explain" and engine == "groq" and 0.8 <= tempo < 1.0:
+                raw = media.atempo(raw, tempo)
             return clean_clip(raw)
         raise E.WCError(E.TTS_FAILED, f"all voice engines failed: {last_err}", "tts")
 
-    def _render_engine(self, engine: str, voice: str, text: str, role: str,
-                       slow: bool = False) -> np.ndarray:
-        spoken = self._vocal(text, role, slow=slow) if engine == "groq" else text
+    def _render_engine(self, engine: str, voice: str, text: str, role: str) -> np.ndarray:
+        spoken = self._vocal(text, role) if engine == "groq" else text
         rate = str(getattr(self.s, "edge_rate", "-10%") or "+0%")
-        if engine != "groq" and slow:
-            rate = str(getattr(self.s, "short_explain_edge_rate", "-14%") or rate)
-        elif engine != "groq" and len(spoken) > 40:
+        if engine != "groq" and len(spoken) > 40:
             rate = str(getattr(self.s, "edge_rate_long", "-16%") or rate)   # long lines (outro) slower
+        if engine != "groq" and self.style == "explain":
+            rate = str(getattr(self.s, "explain_rate", "") or rate)
         key = self._key(engine, voice, spoken + ("" if engine == "groq" else "|" + rate))
         ext = "wav" if engine == "groq" else "mp3"
         path = self.cache / f"{key}.{ext}"

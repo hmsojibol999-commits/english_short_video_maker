@@ -17,6 +17,7 @@ import os
 import subprocess
 import threading
 from collections import OrderedDict
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
@@ -24,24 +25,23 @@ from PIL import Image, ImageDraw, ImageOps
 from . import config as C
 from . import draw as D
 from . import errors as E
+from . import short_fx as FX
 from .fonts import get_font
 from .short_lesson import MODE_TITLES
-from .short_timeline import LEAD_IN, TRANSITION, ShortTimeline
-from .timeline import ease_out_cubic
+from .short_timeline import TRANSITION, ShortTimeline
 
-W, H, FPS = C.W, C.H, C.FPS
+W, H = C.W, C.H
 
 BODY_X0, BODY_X1 = 100, 940                 # inside the platform safe zone (60..940)
 BODY_W = BODY_X1 - BODY_X0
 AREA_TOP = 392                              # just below the mode title
 AREA_BOTTOM_QUIZ = 1340                     # leaves room for the "your turn" countdown
 AREA_BOTTOM = 1500
-AREA_BOTTOM_SUBTITLE = 1335
-SUBTITLE_BOX = (140, 1390, 940, 1520)
 GAP = 28
 IMG_MIN, IMG_MAX = 300, 520
 MIN_SCALE = 0.55
 SAFE = (C.SAFE_X0, C.SAFE_Y0, C.SAFE_X1, C.SAFE_Y1)
+SAFE_W = 2 * C.SAFE_HALF_W                  # widest centred element, also while scaling in
 
 GOOD, BAD = "#1B7F45", "#B3261E"
 GOOD_BG, BAD_BG = "#E6F6EC", "#FCE9E7"
@@ -66,6 +66,11 @@ def _wrap(text: str, font, max_w: int) -> list:
 
 
 def _rrect(w: int, h: int, radius: int, fill, outline=None, width: int = 0, ss: int = 3) -> Image.Image:
+    return _rrect_cached(w, h, radius, fill, outline, width, ss).copy()     # callers draw on it
+
+
+@lru_cache(maxsize=96)
+def _rrect_cached(w, h, radius, fill, outline, width, ss) -> Image.Image:
     im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
     ImageDraw.Draw(im).rounded_rectangle((0, 0, w * ss - 1, h * ss - 1), radius * ss, fill=fill,
                                          outline=outline, width=width * ss)
@@ -89,9 +94,14 @@ def _tone(theme: dict, tone: str) -> tuple:
 
 
 class _Item:
-    """A measured block: height now, painting later (so the scale search stays cheap)."""
-    def __init__(self, h: int, paint, flexible: bool = False):
-        self.h, self.paint, self.flexible = h, paint, flexible
+    """A measured block: height now, painting later (so the scale search stays cheap).
+    paint(layer, x, y, words, sweep): words = how many words are revealed, sweep = 0..1
+    progress of underlines / strike-through / check marks."""
+    def __init__(self, h: int, paint, flexible: bool = False, words: int = 0):
+        self.h, self.paint, self.flexible, self.words = h, paint, flexible, words
+
+
+ALL = 10 ** 6
 
 
 # ------------------------------------------------------------------ block measuring
@@ -108,7 +118,7 @@ def _m_panel(b: dict, s: float, theme: dict) -> _Item:
     h = pad + chip_h + int(16 * s) + len(lines) * line_h + pad
     accent, fill, ink, chip_fg = _tone(theme, b.get("tone", "neutral"))
 
-    def paint(layer, x, y):
+    def paint(layer, x, y, words=ALL, sweep=1.0):
         p = _rrect(BODY_W, h, int(34 * s), D.rgba(fill), D.rgba(accent), 4)
         d = ImageDraw.Draw(p)
         cw = int(lf.getlength(b["label"])) + int(36 * s)
@@ -116,24 +126,25 @@ def _m_panel(b: dict, s: float, theme: dict) -> _Item:
         d.text((pad + cw / 2, int(pad * 0.75) + chip_h / 2), b["label"], font=lf,
                fill=chip_fg, anchor="mm")
         ty = int(pad * 0.75) + chip_h + int(16 * s)
-        for ln in lines:
-            d.text((pad, ty), ln, font=tf, fill=ink, anchor="la")
+        left = words
+        for k, ln in enumerate(lines):
+            left = FX.draw_words(d, pad, ty, ln, tf, ink, left, b.get("hl"), sweep)
             if b.get("strike"):
+                part = min(1.0, max(0.0, sweep * len(lines) - k))
                 yy = ty + fs * 0.62
-                d.line([(pad, yy), (pad + tf.getlength(ln), yy)], fill=BAD, width=max(3, int(5 * s)))
+                if part > 0:
+                    d.line([(pad, yy), (pad + tf.getlength(ln) * part, yy)], fill=BAD,
+                           width=max(4, int(7 * s)))
             ty += line_h
-        if b.get("tone") in ("bad", "good"):
-            cx, cy, u = BODY_W - pad - int(28 * s), int(pad * 0.85) + chip_h // 2, 14 * s
-            if b.get("tone") == "bad":
-                d.line((cx - u, cy - u, cx + u, cy + u), fill=BAD, width=max(4, int(7 * s)))
-                d.line((cx + u, cy - u, cx - u, cy + u), fill=BAD, width=max(4, int(7 * s)))
-            else:
-                d.line([(cx - u, cy), (cx - u * 0.25, cy + u * 0.7), (cx + u, cy - u * 0.8)],
-                       fill=GOOD, width=max(4, int(7 * s)), joint="curve")
+        mx, my, mr = BODY_W - pad - chip_h / 2, int(pad * 0.75) + chip_h / 2, chip_h * 0.55
+        if b.get("tone") == "bad":
+            FX.cross_mark(d, mx, my, mr, BAD, sweep)
+        elif b.get("tone") == "good":
+            FX.check_mark(d, mx, my, mr, GOOD, sweep)
         if b.get("dim"):
             p = _dim(p, 0.62)
         layer.alpha_composite(p, (x, y))
-    return _Item(h, paint)
+    return _Item(h, paint, words=sum(len(ln.split(" ")) for ln in lines))
 
 
 def _m_options(b: dict, s: float, theme: dict, focus) -> _Item:
@@ -150,7 +161,7 @@ def _m_options(b: dict, s: float, theme: dict, focus) -> _Item:
     h = sum(r[1] for r in rows) + gap * (len(rows) - 1)
     correct = b.get("correct")
 
-    def paint(layer, x, y):
+    def paint(layer, x, y, words=ALL, sweep=1.0):
         yy = y
         for k, (lines, rh) in enumerate(rows):
             is_ok = correct is not None and k == correct
@@ -178,13 +189,30 @@ def _m_options(b: dict, s: float, theme: dict, focus) -> _Item:
                 ty += fs * 1.25
             if is_ok:                                   # drawn check mark (no text glyph needed)
                 cx, cy, u = BODY_W - pad - int(34 * s), rh / 2, 20 * s
-                d.line([(cx - u, cy), (cx - u * 0.3, cy + u * 0.75), (cx + u, cy - u * 0.8)],
-                       fill="#FFFFFF", width=max(5, int(9 * s)), joint="curve")
+                pts = [(cx - u, cy), (cx - u * 0.3, cy + u * 0.75), (cx + u, cy - u * 0.8)]
+                q = min(1.0, sweep * 1.4)
+                mid = min(1.0, q / 0.4)
+                path = [pts[0], tuple(a + (b2 - a) * mid for a, b2 in zip(pts[0], pts[1]))]
+                if q > 0.4:
+                    path.append(tuple(a + (b2 - a) * (q - 0.4) / 0.6 for a, b2 in zip(pts[1], pts[2])))
+                d.line(path, fill="#FFFFFF", width=max(5, int(9 * s)), joint="curve")
             if correct is not None and not is_ok:
                 p = _dim(p, 0.5)
             layer.alpha_composite(p, (x, yy))
             yy += rh + gap
     return _Item(h, paint)
+
+
+def _two_tone(d, cx: float, cy: float, b: dict, font, theme: dict) -> None:
+    """Centred term; for a phrasal verb the verb and the particle get different colours."""
+    text, particle = b["text"], b.get("particle") or ""
+    if not particle or not text.endswith(particle):
+        d.text((cx, cy), text, font=font, fill=theme["ink"], anchor="mm")
+        return
+    head = text[:-len(particle)]
+    x = cx - font.getlength(text) / 2
+    d.text((x, cy), head, font=font, fill=FX.VERB_COLOUR, anchor="lm")
+    d.text((x + font.getlength(head), cy), particle, font=font, fill=FX.PARTICLE_COLOUR, anchor="lm")
 
 
 def _m_term(b: dict, s: float, theme: dict) -> _Item:
@@ -193,9 +221,13 @@ def _m_term(b: dict, s: float, theme: dict) -> _Item:
         h = int(100 * s)
         w = min(BODY_W, int(f.getlength(b["text"])) + int(90 * s))
 
-        def paint_small(layer, x, y):
-            p = _rrect(w, h, h // 2, D.rgba(theme["label_bg"]))
-            ImageDraw.Draw(p).text((w / 2, h / 2), b["text"], font=f, fill=theme["label_fg"], anchor="mm")
+        def paint_small(layer, x, y, words=ALL, sweep=1.0):
+            if b.get("particle"):
+                p = _rrect(w, h, h // 2, D.rgba("#FFFFFF"), D.rgba(theme["label_bg"]), 4)
+                _two_tone(ImageDraw.Draw(p), w / 2, h / 2, b, f, theme)
+            else:
+                p = _rrect(w, h, h // 2, D.rgba(theme["label_bg"]))
+                ImageDraw.Draw(p).text((w / 2, h / 2), b["text"], font=f, fill=theme["label_fg"], anchor="mm")
             layer.alpha_composite(p, (BODY_X0 + (BODY_W - w) // 2, y))
         return _Item(h, paint_small)
     size = 170 * s
@@ -209,62 +241,20 @@ def _m_term(b: dict, s: float, theme: dict) -> _Item:
     chip_h = int(32 * s * 1.7)
     h = chip_h + int(18 * s) + int(size * 1.25)
 
-    def paint(layer, x, y):
+    def paint(layer, x, y, words=ALL, sweep=1.0):
         cw = int(lf.getlength(b["chip"])) + int(44 * s)
         patch = _rrect(cw, chip_h, chip_h // 2, D.rgba(theme["label_bg"]))
         ImageDraw.Draw(patch).text((cw / 2, chip_h / 2), b["chip"], font=lf, fill=theme["label_fg"], anchor="mm")
         layer.alpha_composite(patch, (BODY_X0 + (BODY_W - cw) // 2, y))
         t = Image.new("RGBA", (BODY_W, int(size * 1.25)), (0, 0, 0, 0))
         d = ImageDraw.Draw(t)
-        if b.get("verb") and b.get("particle"):
-            verb, particle = b["verb"], b["particle"]
-            gap_w = f.getlength(" ")
-            total_w = f.getlength(verb) + gap_w + f.getlength(particle)
-            left = (BODY_W - total_w) / 2
-            d.text((left, int(size * 0.62)), verb, font=f, fill=theme["accent2"], anchor="lm")
-            d.text((left + f.getlength(verb) + gap_w, int(size * 0.62)), particle,
-                   font=f, fill=theme["accent"], anchor="lm")
-        else:
-            d.text((BODY_W / 2, int(size * 0.62)), b["text"], font=f, fill=theme["ink"], anchor="mm")
+        _two_tone(d, BODY_W / 2, int(size * 0.62), b, f, theme)
+        half = f.getlength(b["text"]) / 2 * FX.ease_out(sweep)
+        if half > 4:
+            uy = int(size * 1.17)
+            d.line([(BODY_W / 2 - half, uy), (BODY_W / 2 + half, uy)], fill=theme["accent"],
+                   width=max(5, int(10 * s)))
         layer.alpha_composite(t, (BODY_X0, y + chip_h + int(18 * s)))
-    return _Item(h, paint)
-
-
-def _m_preposition_diagram(b: dict, s: float, theme: dict) -> _Item:
-    """Draw a compact, simple spatial diagram with directional connectors."""
-    h = int(190 * s)
-    def paint(layer, x, y):
-        p = Image.new("RGBA", (BODY_W, h), (0, 0, 0, 0))
-        d = ImageDraw.Draw(p)
-        ink = theme["ink"]
-        accent = theme["accent"]
-        cx = BODY_W // 2
-        word = str(b.get("word", "")).lower()
-        if word == "between":
-            d.rounded_rectangle((cx - int(270*s), int(74*s), cx - int(170*s), int(158*s)),
-                                radius=int(14*s), fill=D.rgba("#DCE8F8"), outline=D.rgba(accent), width=max(2, int(4*s)))
-            d.rounded_rectangle((cx + int(170*s), int(74*s), cx + int(270*s), int(158*s)),
-                                radius=int(14*s), fill=D.rgba("#DCE8F8"), outline=D.rgba(accent), width=max(2, int(4*s)))
-            d.ellipse((cx - int(48*s), int(82*s), cx + int(48*s), int(178*s)),
-                      fill=D.rgba(theme["label_bg"]), outline=D.rgba(accent), width=max(2, int(4*s)))
-            d.line((cx - int(165*s), int(118*s), cx - int(58*s), int(118*s)), fill=D.rgba(ink), width=max(3, int(5*s)))
-            d.line((cx + int(58*s), int(118*s), cx + int(165*s), int(118*s)), fill=D.rgba(ink), width=max(3, int(5*s)))
-            d.polygon([(cx - int(58*s), int(118*s)), (cx - int(76*s), int(108*s)), (cx - int(76*s), int(128*s))], fill=D.rgba(ink))
-            d.polygon([(cx + int(58*s), int(118*s)), (cx + int(76*s), int(108*s)), (cx + int(76*s), int(128*s))], fill=D.rgba(ink))
-        else:
-            bar_y = int((76 if word == "under" else 126) * s)
-            circle_y = int((106 if word == "under" else 12) * s)
-            d.rounded_rectangle((cx - int(250*s), bar_y, cx + int(250*s), bar_y + int(30*s)),
-                                radius=int(10*s), fill=D.rgba("#DCE8F8"), outline=D.rgba(accent), width=max(2, int(4*s)))
-            d.ellipse((cx - int(48*s), circle_y, cx + int(48*s), circle_y + int(96*s)),
-                      fill=D.rgba(theme["label_bg"]), outline=D.rgba(accent), width=max(2, int(4*s)))
-            if word == "under":
-                d.line((cx, int(166*s), cx, int(179*s)), fill=D.rgba(ink), width=max(3, int(5*s)))
-                d.polygon([(cx, int(180*s)), (cx - int(10*s), int(164*s)), (cx + int(10*s), int(164*s))], fill=D.rgba(ink))
-            else:
-                d.line((cx, int(106*s), cx, int(128*s)), fill=D.rgba(ink), width=max(3, int(5*s)))
-                d.polygon([(cx, int(130*s)), (cx - int(10*s), int(114*s)), (cx + int(10*s), int(114*s))], fill=D.rgba(ink))
-        layer.alpha_composite(p, (BODY_X0, y))
     return _Item(h, paint)
 
 
@@ -283,7 +273,7 @@ def _m_bubble(b: dict, s: float, theme: dict) -> _Item:
     fill = "#FFFFFF" if left else theme["label_bg"]
     ink = theme["ink"] if left else theme["label_fg"]
 
-    def paint(layer, x, y):
+    def paint(layer, x, y, words=ALL, sweep=1.0):
         p = Image.new("RGBA", (bw, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(p)
         d.text((pad if left else bw - pad, label_h / 2), b["speaker"], font=sf, fill=theme["ink"],
@@ -292,13 +282,14 @@ def _m_bubble(b: dict, s: float, theme: dict) -> _Item:
         p.alpha_composite(_rrect(bw, bh, int(34 * s), D.rgba(fill), D.rgba(edge), 6 if b["active"] else 2),
                           (0, label_h))
         ty = label_h + pad
+        left_words = words
         for ln in lines:
-            d.text((pad, ty), ln, font=f, fill=ink, anchor="la")
+            left_words = FX.draw_words(d, pad, ty, ln, f, ink, left_words)
             ty += fs * 1.28
         if not b["active"]:
             p = _dim(p, 0.6)
         layer.alpha_composite(p, (BODY_X0 if left else BODY_X1 - bw, y))
-    return _Item(h, paint)
+    return _Item(h, paint, words=sum(len(ln.split(" ")) for ln in lines))
 
 
 def _m_hero(b: dict, s: float, theme: dict) -> _Item:
@@ -319,17 +310,21 @@ def _m_hero(b: dict, s: float, theme: dict) -> _Item:
     gap = int(34 * s)
     h = sum(int(len(l) * sz * 1.25) for l, _, sz, _ in parts) + gap * (len(parts) - 1)
 
-    def paint(layer, x, y):
+    def paint(layer, x, y, words=ALL, sweep=1.0):
         t = Image.new("RGBA", (BODY_W, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(t)
-        yy = 0
-        for lines, f, sz, col in parts:
+        yy, left = 0, words
+        for k, (lines, f, sz, col) in enumerate(parts):
             for ln in lines:
-                d.text((BODY_W / 2, yy), ln, font=f, fill=col, anchor="ma")
+                left = FX.draw_words(d, (BODY_W - f.getlength(ln)) / 2, yy, ln, f, col, left)
                 yy += int(sz * 1.25)
+            if k == 0 and sweep > 0:
+                half = min(BODY_W - 40, f.getlength(lines[-1])) / 2 * FX.ease_out(sweep)
+                d.line([(BODY_W / 2 - half, yy + 6), (BODY_W / 2 + half, yy + 6)], fill=theme["accent"],
+                       width=max(6, int(12 * s)))
             yy += gap
         layer.alpha_composite(t, (BODY_X0, y))
-    return _Item(h, paint)
+    return _Item(h, paint, words=sum(len(ln.split(" ")) for p in parts for ln in p[0]))
 
 
 def _m_follow(b: dict, s: float, theme: dict) -> _Item:
@@ -339,7 +334,7 @@ def _m_follow(b: dict, s: float, theme: dict) -> _Item:
     ph = int(84 * s) if handle else 0
     h = ph + (int(30 * s) if handle else 0) + btn.height
 
-    def paint(layer, x, y):
+    def paint(layer, x, y, words=ALL, sweep=1.0):
         yy = y
         if handle:
             w = min(BODY_W, int(f.getlength(handle)) + int(70 * s))
@@ -351,20 +346,55 @@ def _m_follow(b: dict, s: float, theme: dict) -> _Item:
     return _Item(h, paint)
 
 
+def _m_connector(b: dict, s: float, theme: dict) -> _Item:
+    """Downward arrow linking the preposition to its meaning."""
+    h = int(64 * s)
+
+    def paint(layer, x, y, words=ALL, sweep=1.0):
+        d = ImageDraw.Draw(layer)
+        cx, q = BODY_X0 + BODY_W / 2, FX.ease_out(sweep)
+        tip = y + h * q
+        d.line([(cx, y), (cx, max(y, tip - h * 0.3))], fill=theme["accent2"], width=max(6, int(11 * s)))
+        if q > 0.35:
+            d.polygon([(cx - h * 0.32, tip - h * 0.38), (cx + h * 0.32, tip - h * 0.38), (cx, tip)],
+                      fill=theme["accent2"])
+        d.ellipse((cx - 9, y - 3, cx + 9, y + 15), fill=theme["accent"])
+    return _Item(h, paint)
+
+
+def _block_key(b: dict) -> tuple:
+    """Identity of a block across steps (state such as active/dim/strike is ignored)."""
+    t = b["type"]
+    if t == "panel":
+        return t, b.get("text")
+    if t == "options":
+        return t, tuple(b["items"])
+    if t == "term":
+        return t, b["text"], b.get("small")
+    if t == "bubble":
+        return t, b["speaker"], b["text"]
+    if t == "image":
+        return t, b["path"], b.get("card")
+    return (t, tuple(b.get("lines") or ()))
+
+
 # ------------------------------------------------------------------ scene
 class Scene:
     def __init__(self, tl: ShortTimeline, theme: dict, handle: str = "", title: str | None = None):
         self.tl, self.theme, self.handle = tl, theme, handle
         self.title = D.build_title(theme, title or MODE_TITLES.get(tl.mode, tl.mode.upper()))
         self.bg = D.build_background(theme)
+        self.backdrop = FX.Background(theme, self.bg)
+        self.subs = FX.subtitle_track(tl.clips())
         n_items = max([e.item for e in tl.events if e.item is not None] + [-1]) + 1
         self.pills = [D.build_pills(theme, i, n_items) for i in range(n_items)]
         self._cache: OrderedDict = OrderedDict()
-        self._content_cache: OrderedDict = OrderedDict()
         self._images: dict = {}
-        self._image_meta: dict = {}
-        self._layout_meta: dict = {}
+        self._fitted: dict = {}
+        self._patches: OrderedDict = OrderedDict()
+        self._masks: dict = {}
         self.area_bottom = AREA_BOTTOM_QUIZ if tl.mode in QUIZ_MODES else AREA_BOTTOM
+        self.item_span = tl.item_ranges()
         self.img_h = self._image_heights()
 
     # -- images
@@ -392,20 +422,20 @@ class Scene:
                 items.append(_m_hero(b, scale, self.theme))
             elif t == "follow":
                 items.append(_m_follow(b, scale, self.theme))
+            elif t == "connector":
+                items.append(_m_connector(b, scale, self.theme))
             elif t == "image":
                 items.append(_Item(0, None, flexible=True))
-            elif t == "preposition_diagram":
-                items.append(_m_preposition_diagram(b, scale, self.theme))
             else:
                 raise E.WCError(E.RENDER_FAILED, f"unknown block type: {t}", "render")
         return items
 
     def _area(self, ev) -> tuple:
-        has_subtitle = any(getattr(c, "show_subtitle", False) for c in ev.clips)
-        bottom = AREA_BOTTOM_SUBTITLE if has_subtitle else self.area_bottom
         if ev.kind in ("intro", "outro"):
-            return AREA_TOP - 120, bottom - 120
-        return AREA_TOP, bottom
+            return AREA_TOP - 120, AREA_BOTTOM - 120
+        if any(c.sub for c in ev.clips):                      # keep clear of the subtitle pill
+            return AREA_TOP, min(self.area_bottom, FX.SUB_TOP_LIMIT)
+        return AREA_TOP, self.area_bottom
 
     def _image_heights(self) -> dict:
         """One photo height per item (the smallest that every step of the item allows), so
@@ -422,12 +452,12 @@ class Scene:
         return out
 
     # -- layout
-    def content_layer(self, idx: int, focus=None) -> Image.Image:
-        """Transparent RGBA layer with only the lesson content of one step."""
-        cache_key = (idx, focus)
-        if cache_key in self._content_cache:
-            self._content_cache.move_to_end(cache_key)
-            return self._content_cache[cache_key]
+    def placed(self, idx: int, focus=None) -> list:
+        """[(block, item, y, height)] of one step, auto-fitted into its area."""
+        key = (idx, focus)
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            return self._cache[key]
         ev = self.tl.events[idx]
         top, bottom = self._area(ev)
         avail = bottom - top
@@ -445,64 +475,82 @@ class Scene:
             if s < MIN_SCALE:
                 raise E.WCError(E.RENDER_FAILED,
                                 f"content of step {ev.uid} does not fit the safe area", "render")
-        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         has_img = any(i.flexible for i in items)
         y = int(top if has_img else top + (avail - total) / 2)   # photo steps are top-anchored: no jumping
-        image_meta = None
-        layout_meta = []
+        out = []
         for blk, it in zip(ev.blocks, items):
+            h = img_h if it.flexible else it.h
+            out.append((blk, it, y, h))
+            y += h + int(GAP * s)
+        self._cache[key] = out
+        while len(self._cache) > 12:
+            self._cache.popitem(last=False)
+        return out
+
+    def _patch(self, blk, it, h: int, words: int, sweep: float) -> tuple:
+        """(cropped RGBA patch, x, y offset relative to the block top)."""
+        pad = 30
+        layer = Image.new("RGBA", (W, h + 2 * pad), (0, 0, 0, 0))
+        it.paint(layer, BODY_X0, pad, words, sweep)
+        box = layer.getchannel("A").getbbox()
+        if box is None:
+            return None, 0, 0
+        return layer.crop(box), box[0], box[1] - pad
+
+    def _cached_patch(self, blk, it, h: int, words: int, sweep: float) -> tuple:
+        """Settled blocks are painted once, then reused for every following frame."""
+        words = ALL if words >= it.words else words
+        key = (id(it), words, round(sweep, 2))
+        hit = self._patches.get(key)
+        if hit is None or hit[0] is not it:
+            hit = self._patches[key] = (it, self._patch(blk, it, h, words, sweep))
+            while len(self._patches) > 48:
+                self._patches.popitem(last=False)
+        return hit[1]
+
+    def content_layer(self, idx: int, focus=None) -> Image.Image:
+        """Transparent RGBA layer with only the settled lesson content of one step."""
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        for blk, it, y, h in self.placed(idx, focus):
             if it.flexible:
-                self._paint_image(layer, blk["path"], y, img_h)
-                image_meta = (blk["path"], BODY_X0, y, BODY_W, img_h)
-                layout_meta.append((blk.get("type"), BODY_X0, y, BODY_W, img_h))
-                y += img_h + int(GAP * s)
+                self._paint_image(layer, blk, y, h, 1.0)
             else:
-                it.paint(layer, BODY_X0, y)
-                layout_meta.append((blk.get("type"), BODY_X0, y, BODY_W, it.h))
-                y += it.h + int(GAP * s)
-        self._layout_meta[idx] = layout_meta
-        if image_meta:
-            self._image_meta[idx] = image_meta
-        self._content_cache[cache_key] = layer
-        while len(self._content_cache) > 8:
-            self._content_cache.popitem(last=False)
+                patch, x, dy = self._patch(blk, it, h, ALL, 1.0)
+                if patch is not None:
+                    layer.alpha_composite(patch, (x, y + dy))
         return layer
 
-    def _paint_image(self, layer, path: str, y: int, h: int, zoom: float = 1.0) -> None:
-        """Photo card: a slow, subtle Ken Burns zoom, still inside the original safe frame."""
+    def _paint_image(self, layer, blk: dict, y: int, h: int, zoom: float, x: int = BODY_X0) -> None:
+        """Photo card: white frame exactly as wide as the text panels (stays in the safe zone).
+        zoom 1.0..1.08 is the slow Ken Burns push-in."""
         iw, ih = BODY_W - 12, h - 12
-        im = ImageOps.fit(self._image(path), (iw, ih), method=Image.LANCZOS, centering=(0.5, 0.4))
-        if zoom > 1.0001:
-            zw, zh = int(iw * zoom), int(ih * zoom)
-            im = im.resize((zw, zh), Image.LANCZOS)
-            left, top = (zw - iw) // 2, (zh - ih) // 2
-            im = im.crop((left, top, left + iw, top + ih))
-        layer.alpha_composite(_rrect(BODY_W, h, 40, (255, 255, 255, 255)), (BODY_X0, y))
-        layer.paste(im, (BODY_X0 + 6, y + 6), D.rounded_mask((iw, ih), 34))
+        if blk["path"]:
+            key = (blk["path"], ih)
+            if key not in self._fitted:
+                self._fitted[key] = ImageOps.fit(self._image(blk["path"]), (int(iw * 1.08), int(ih * 1.08)),
+                                                 method=Image.LANCZOS, centering=(0.5, 0.4))
+            base = self._fitted[key]
+            bw, bh = base.width / zoom, base.height / zoom
+            x0, y0 = (base.width - bw) / 2, (base.height - bh) / 2
+            im = base.resize((iw, ih), Image.BILINEAR, box=(x0, y0, x0 + bw, y0 + bh))
+        else:
+            key = ("card", blk["card"], ih)
+            if key not in self._fitted:
+                self._fitted[key] = FX.keyword_card(iw, ih, blk["card"], self.theme).convert("RGB")
+            im = self._fitted[key]
+        for size in ((BODY_W, h), (iw, ih)):
+            if size not in self._masks:
+                self._masks[size] = D.rounded_mask(size, 40 if size[0] == BODY_W else 34)
+        layer.paste((255, 255, 255, 255), (x, y), self._masks[(BODY_W, h)])
+        layer.paste(im, (x + 6, y + 6), self._masks[(iw, ih)])
 
-    def _base_layer(self, idx: int) -> Image.Image:
-        ev = self.tl.events[idx]
-        f = self.bg.copy()
-        if ev.kind not in ("intro", "outro"):
-            f.paste(self.title, (int(C.CENTER_X - self.title.width / 2), C.TITLE_TEXT_BOX[1] - 4), self.title)
-            if ev.item is not None and ev.item < len(self.pills):
-                pill = self.pills[ev.item]
-                f.paste(pill, (int(C.CENTER_X - pill.width / 2), C.PILL_BOX[1]), pill)
-        return f
-
-    def layer(self, idx: int, focus=None) -> Image.Image:
-        """Full RGB frame (background + title + pills + content) for a step state."""
-        key = (idx, focus)
-        if key in self._cache:
-            self._cache.move_to_end(key)
-            return self._cache[key]
-        f = self._base_layer(idx)
-        content = self.content_layer(idx, focus)
-        f.paste(content, (0, 0), content)
-        self._cache[key] = f
-        while len(self._cache) > 6:
-            self._cache.popitem(last=False)
-        return f
+    def _header(self, f: Image.Image, ev) -> None:
+        if ev.kind in ("intro", "outro"):
+            return
+        f.paste(self.title, (int(C.CENTER_X - self.title.width / 2), C.TITLE_TEXT_BOX[1] - 4), self.title)
+        if ev.item is not None and ev.item < len(self.pills):
+            pill = self.pills[ev.item]
+            f.paste(pill, (int(C.CENTER_X - pill.width / 2), C.PILL_BOX[1]), pill)
 
     def preflight(self) -> None:
         """Draw every distinct step state once and make sure nothing leaves the safe zone."""
@@ -516,136 +564,83 @@ class Scene:
                 if box[0] < x0 or box[1] < y0 or box[2] > x1 or box[3] > y1:
                     raise E.WCError(E.RENDER_FAILED,
                                     f"step {ev.uid} draws outside the safe area: {box}", "render")
-            for clip in ev.clips:
-                if clip.show_subtitle:
-                    probe = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-                    self._subtitle(probe, clip.text, 1.0)
-                    sub_box = probe.getchannel("A").getbbox()
-                    if sub_box and (sub_box[0] < x0 or sub_box[1] < y0 or
-                                    sub_box[2] > x1 or sub_box[3] > y1):
-                        raise E.WCError(E.RENDER_FAILED,
-                                        f"subtitle for {clip.key} draws outside the safe area: {sub_box}", "render")
 
     # -- frames
-    def _subtitle(self, frame: Image.Image, text: str, alpha: float,
-                  reveal_fraction: float = 1.0) -> Image.Image:
-        words = str(text).split()
-        if words:
-            visible = max(1, min(len(words), int(math.ceil(len(words) * reveal_fraction))))
-            text = " ".join(words[:visible])
-        x0, y0, x1, y1 = SUBTITLE_BOX
-        w, h = x1 - x0, y1 - y0
-        size = 54
-        lines = []
-        while size >= 28:
-            font = _font("bold", size)
-            lines = _wrap(text, font, w - 52)
-            if len(lines) <= 2:
-                break
-            size -= 2
-        if len(lines) > 2:
-            raise E.WCError(E.RENDER_FAILED, "subtitle does not fit in two lines", "render")
-        font = _font("bold", size)
-        patch = _rrect(w, h, 30, (22, 25, 33, int(178 * alpha)))
-        d = ImageDraw.Draw(patch)
-        line_h = int(size * 1.2)
-        yy = (h - len(lines) * line_h) // 2
-        for line in lines:
-            d.text((w / 2, yy), line, font=font, fill=(255, 255, 255, int(255 * alpha)), anchor="ma",
-                   stroke_width=1, stroke_fill=(0, 0, 0, int(90 * alpha)))
-            yy += line_h
-        frame.alpha_composite(patch, (x0, y0))
-        return frame
-
-    def _animate_content(self, idx: int, focus, local: float) -> Image.Image:
-        base = self._base_layer(idx).convert("RGBA")
-        content = self.content_layer(idx, focus)
-        p = ease_out_cubic(min(1.0, max(0.0, local / 0.45)))
-        scale = 0.94 + 0.06 * p
-        size = (max(1, int(W * scale)), max(1, int(H * scale)))
-        moving = content.resize(size, Image.LANCZOS)
-        moving.putalpha(moving.getchannel("A").point(lambda a: int(a * (0.82 + 0.18 * p))))
-        base.alpha_composite(moving, ((W - size[0]) // 2, (H - size[1]) // 2 + int(24 * (1 - p))))
-        return base
-
-    def _fix_correct_layer(self, idx: int, focus, reveal_local: float) -> Image.Image:
-        """Hold the crossed-out wrong card, then ease the correction in after voice onset."""
-        content = self.content_layer(idx, focus)
-        blocks = self._layout_meta.get(idx, [])
-        if len(blocks) < 2:
-            return self._animate_content(idx, focus, local)
-        base = self._base_layer(idx).convert("RGBA")
-        first = blocks[0]
-        crop = content.crop((first[1], first[2], first[1] + first[3], first[2] + first[4]))
-        base.alpha_composite(crop, (first[1], first[2]))
-        second = blocks[1]
-        patch = content.crop((second[1], second[2], second[1] + second[3], second[2] + second[4]))
-        p = ease_out_cubic(min(1.0, max(0.0, reveal_local / 0.5)))
-        patch.putalpha(patch.getchannel("A").point(lambda a: int(a * p)))
-        base.alpha_composite(patch, (second[1], second[2] + int(26 * (1.0 - p))))
-        return base
-
-    def _photo_zoom(self, frame: Image.Image, idx: int, local: float, duration: float) -> None:
-        meta = self._image_meta.get(idx)
-        if not meta:
-            return
-        path, _x, y, _w, h = meta
-        p = min(1.0, max(0.0, local / max(duration, 0.1)))
-        patch = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        self._paint_image(patch, path, y, h, zoom=1.0 + 0.045 * p)
-        frame.alpha_composite(patch)
-
     def frame(self, i: int) -> Image.Image:
         t = min(i, self.tl.frames() - 1) / self.tl.fps
         idx = self.tl.step_index_at(t)
         ev = self.tl.events[idx]
         local = t - ev.start
-        focus = self.tl.focus_at(ev, t)
-        if self.tl.mode == "fix_mistake" and ev.key == "correct" and local < LEAD_IN + 0.5:
-            cur = self._fix_correct_layer(idx, focus, local - LEAD_IN)
-        else:
-            cur = self._animate_content(idx, focus, local) if local < 0.45 and ev.kind != "think" else self.layer(idx, focus)
-        cur = cur.convert("RGBA")
-        if idx > 0 and local < TRANSITION:
-            prev = self.tl.events[idx - 1]
-            cur = Image.blend(self.layer(idx - 1, prev.end_focus).convert("RGBA"), cur,
-                              ease_out_cubic(local / TRANSITION))
-        self._photo_zoom(cur, idx, local, ev.duration)
+        f = self.backdrop.frame(t)
+        self._header(f, ev)
+        prev = self.tl.events[idx - 1] if idx > 0 else None
+        old = {}
+        if prev is not None:
+            old = {_block_key(p[0]): p for p in self.placed(idx - 1, prev.end_focus)}
+        now = self.placed(idx, self.tl.focus_at(ev, t))
+        keys = {_block_key(p[0]) for p in now}
+        if prev is not None and local < TRANSITION:            # leaving blocks fade out
+            for k, (blk, it, y, h) in old.items():
+                if k not in keys and not it.flexible:
+                    patch, x, dy = self._cached_patch(blk, it, h, ALL, 1.0)
+                    if patch is not None:
+                        a = FX.faded(patch, 1.0 - FX.ease_out(local / TRANSITION))
+                        f.paste(a, (x, y + dy), a)
+        # a newly struck sentence is crossed out first, then its replacement arrives
+        replace = any(b.get("strike") and not old.get(_block_key(b), ({},))[0].get("strike")
+                      for b, *_ in now)
+        new_count = 0
+        for blk, it, y, h in now:
+            before = old.get(_block_key(blk))
+            words, sweep, alpha, rise, scale = ALL, 1.0, 1.0, 0, 1.0
+            changed = before is not None and (
+                (blk.get("strike") and not before[0].get("strike")) or
+                (blk.get("correct") is not None and before[0].get("correct") is None))
+            if before is None:
+                wait = 0.08 * new_count + (0.45 if replace and not blk.get("strike") else 0.0)
+                new_count += 1
+                age = local - wait
+                if ev.kind == "intro":                         # hook: visible from frame 0
+                    scale = 1.12 - 0.12 * FX.ease_out(age / 0.5)
+                    words = 1 + int(max(0.0, age) * 11)
+                    sweep = (age - 0.7) / 0.5
+                else:
+                    if age <= 0:
+                        continue
+                    q = FX.ease_out(age / 0.35)
+                    alpha, rise, scale = q, int(46 * (1 - q)), 0.96 + 0.04 * q
+                    words = 1 + int(age * max(9.0, it.words / 1.0))
+                    sweep = (age - 0.25) / 0.45
+            else:
+                if changed:
+                    sweep = local / 0.45
+                q = FX.ease_out(local / TRANSITION)
+                y = int(before[2] + (y - before[2]) * q)       # glide to the new position
+            if it.flexible:
+                a0, a1 = self.item_span.get(ev.item, (ev.start, ev.end))
+                zoom = 1.0 + 0.08 * min(1.0, max(0.0, (t - a0) / max(0.1, a1 - a0)))
+                layer = Image.new("RGBA", (BODY_W, h), (0, 0, 0, 0))
+                self._paint_image(layer, blk, 0, h, zoom if blk["path"] else 1.0, x=0)
+                layer = FX.faded(layer, alpha)
+                f.paste(layer, (BODY_X0, y + rise), layer)
+                continue
+            patch, x, dy = self._cached_patch(blk, it, h, words, min(1.0, max(0.0, sweep)))
+            if patch is None:
+                continue
+            yy = y + dy + rise
+            if abs(scale - 1.0) > 0.002:
+                nw, nh = int(patch.width * min(scale, SAFE_W / patch.width)), int(patch.height * scale)
+                x -= (nw - patch.width) // 2
+                yy -= (nh - patch.height) // 2
+                patch = patch.resize((nw, nh), Image.BILINEAR)
+            patch = FX.faded(patch, alpha)
+            f.paste(patch, (x, yy), patch)
         if ev.kind == "think" and ev.think > 0:
-            cur = cur.copy()
-            self._countdown(cur, local, ev.think)
-        if ev.key in ("term", "meaning") and local < 0.65:
-            for block_type, bx, by, bw, bh in self._layout_meta.get(idx, []):
-                if block_type == "term":
-                    p = ease_out_cubic(min(1.0, local / 0.65))
-                    d = ImageDraw.Draw(cur, "RGBA")
-                    y_line = by + bh - 4
-                    left = bx + int(bw * 0.22)
-                    right = left + int(bw * 0.56 * p)
-                    d.rounded_rectangle((left, y_line, max(left + 1, right), y_line + 7),
-                                        radius=3, fill=(*D.hex_to_rgb(self.theme["accent"]), 150))
-                    break
-        if ev.key in ("answer", "correct") and self.tl.mode in QUIZ_MODES and local < 0.7:
-            p = ease_out_cubic(min(1.0, local / 0.7))
-            d = ImageDraw.Draw(cur, "RGBA")
-            for cx, cy, r in ((155, 520, 22), (925, 610, 17), (180, 1190, 14), (900, 1260, 20)):
-                rr = int(8 + r * p)
-                d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr),
-                          outline=(*D.hex_to_rgb(self.theme["accent"]), int(100 * (1 - p * 0.4))), width=3)
-        for clip in ev.clips:
-            if clip.show_subtitle and clip.start <= t < clip.end:
-                fade = min(1.0, max(0.0, (t - clip.start) / 0.12), max(0.0, (clip.end - t) / 0.16))
-                reveal = min(1.0, max(0.0, (t - clip.start) / max(0.25, clip.duration)))
-                self._subtitle(cur, clip.text, fade, reveal)
-                break
-        # A tiny, low-contrast ambient accent keeps static backgrounds from feeling flat.
-        if ev.kind not in ("intro", "outro"):
-            d = ImageDraw.Draw(cur, "RGBA")
-            phase = (t * 0.35) % 1.0
-            cx = int(930 - 90 * phase)
-            d.ellipse((cx - 18, 285, cx + 18, 321), outline=(255, 255, 255, 38), width=3)
-        # ffmpeg's shared rawvideo pipe expects RGB24, while overlays above use RGBA.
-        return cur.convert("RGB")
+            self._countdown(f, local, ev.think)
+        if self.tl.mode in QUIZ_MODES and ev.key in ("answer", "correct"):
+            FX.confetti(f, self.theme, local - (0.5 if ev.key == "correct" else 0.1), idx)
+        FX.paint_subtitle(f, self.subs, t)
+        return f
 
     def _countdown(self, f: Image.Image, local: float, total: float) -> None:
         number = max(1, int(math.ceil(total - local)))
@@ -690,7 +685,7 @@ def render_short_video(tl: ShortTimeline, theme: dict, handle: str, audio_wav: s
     n = tl.frames()
     scene = Scene(tl, theme, handle, title)
     scene.preflight()                                   # layout errors surface before any encoding
-    proc = subprocess.Popen(encode_cmd(audio_wav, str(out_path), preset, crf, fps=tl.fps),
+    proc = subprocess.Popen(encode_cmd(audio_wav, str(out_path), preset, crf, tl.fps),
                             stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     err_buf: list = []
     reader = threading.Thread(target=lambda: err_buf.append(proc.stderr.read()), daemon=True)

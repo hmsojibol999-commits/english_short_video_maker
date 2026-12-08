@@ -37,7 +37,7 @@ def _lowpass_noise(n: int, rng, cutoff_curve: np.ndarray) -> np.ndarray:
     return out
 
 
-def whoosh(dur: float = 0.12) -> np.ndarray:
+def whoosh(dur: float = 0.38) -> np.ndarray:
     rng = np.random.default_rng(11)
     n = int(dur * SR)
     t = np.linspace(0, 1, n)
@@ -96,7 +96,7 @@ def chime(dur: float = 1.3) -> np.ndarray:
     return (x / (np.max(np.abs(x)) + 1e-9) * 0.50).astype(np.float32)
 
 
-def pop(dur: float = 0.12) -> np.ndarray:
+def pop(dur: float = 0.14) -> np.ndarray:
     t = _t(dur)
     f = 460 * np.exp(-t * 20) + 170            # quick downward pitch drop
     phase = 2 * np.pi * np.cumsum(f) / SR
@@ -129,9 +129,23 @@ def sparkle(dur: float = 0.8) -> np.ndarray:
     return (out / (np.max(np.abs(out)) + 1e-9) * 0.28).astype(np.float32)
 
 
-DURATIONS = {"whoosh": 0.12, "tick": 0.12, "ding": 1.1, "chime": 1.3,
-             "pop": 0.12, "key": 0.06, "sparkle": 0.8}
+def correct(dur: float = 0.5) -> np.ndarray:
+    """Soft two-note "correct" ding, short enough to end before the next line."""
+    n = int(dur * SR)
+    x = np.zeros(n)
+    for f, delay, amp in ((1318.5, 0.0, 0.8), (1760.0, 0.09, 0.9)):
+        t = _t(dur - delay)
+        i0 = int(delay * SR)
+        note = (np.sin(2 * np.pi * f * t) + 0.18 * np.sin(2 * np.pi * 2 * f * t)) * np.exp(-t * 9.0)
+        note = note[: n - i0]
+        a = int(0.012 * SR)
+        note[:a] *= np.linspace(0, 1, a)
+        x[i0:i0 + len(note)] += note * amp
+    x *= _env(n, 0.006, 0.12)
+    return (x / (np.max(np.abs(x)) + 1e-9) * 0.42).astype(np.float32)
 
+
+# `correct` is used by the short quiz modes only, so it is not part of the shared bank
 _BANK = {
     "whoosh": whoosh,
     "tick": tick,

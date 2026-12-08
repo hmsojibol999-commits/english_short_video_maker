@@ -37,7 +37,7 @@
     store.set('wc.sessions', keep);
   }
   const getSession = (id) => sessions().find((s) => s.id === id);
-  const newUI = () => ({ active: null, skipped: [], picks: {}, uploads: {}, editing: null, scriptText: '', scriptPrompt: '', scriptChecked: false, scriptImages: {} });
+  const newUI = () => ({ active: null, skipped: [], picks: {}, uploads: {}, editing: null });
   const loadUI = (sid) => ({ ...newUI(), ...store.get('wc.ui.' + sid, {}) });
   const saveUI = () => { if (cur) store.set('wc.ui.' + cur.sid, cur.ui); };
 
@@ -102,7 +102,7 @@
     const r = route();
     if (r.name === 'settings') app.innerHTML = viewSettings();
     else if (r.name === 'session') app.innerHTML = viewSession();
-    else app.innerHTML = viewHome();
+    else app.innerHTML = viewHome() + viewCustom();
     if (keepScroll) window.scrollTo(0, y);
   }
 
@@ -260,7 +260,10 @@
     if (!c) { notice = { kind: 'warn', title: 'Settings ঠিক করুন।', text: 'token ছাড়া session খোলা যায় না।' }; render(); return; }
     try {
       cur.cand = await c.readStateJson(`sessions/${sid}/candidates.json`);
-      if (!cur.cand) {
+      const bj0 = cur.cand ? null : await c.readStateJson(`sessions/${sid}/build.json`).catch(() => null);
+      if (bj0 && bj0.state === 'done') await showBuild(bj0);
+      else if (bj0 && bj0.state === 'error') cur.error = errFromCode(bj0.code, bj0.detail);
+      else if (!cur.cand) {
         const st = await c.readStateJson(`sessions/${sid}/status.json`).catch(() => null);
         if (st && st.state === 'error') cur.error = errFromCode(st.code, st.detail);
         else cur.error = { kind: 'warn', title: 'এখনো তৈরি হয়নি।', text: 'Prepare চলছে হতে পারে। একটু পরে পাতা রিফ্রেশ করুন।' };
@@ -310,6 +313,7 @@
     const s = getSession(cur.sid) || {};
     let html = noticeHtml();
     if (cur.error) html += `<div class="notice ${cur.error.kind || 'bad'}"><strong>${esc(cur.error.title)}</strong>${esc(cur.error.text)}${cur.error.link ? ` <a href="${esc(cur.error.link)}" target="_blank" rel="noopener">লগ দেখুন</a>` : ''}</div>`;
+    if (!cur.cand && cur.build) return html + viewBuild();
     if (!cur.cand) return html + `<p class="muted">${esc(sessionTitle(s))}</p>` + (busy ? '' : '<div class="row"><button class="btn" data-act="reload">আবার দেখুন</button><a class="btn" href="#home">Home</a></div>');
     if (cur.build) html += viewBuild();
     const wn = (cur.cand.warnings || []).filter((x) => x && x.stage === 'groq');
@@ -324,7 +328,6 @@
         ? '<p class="hint">নিচে আপনার লেসনগুলো দেওয়া হলো। Build চাপলে ভিডিও তৈরি হবে।</p>'
         : '<p class="hint">১) ছবিতে ট্যাপ করে বাছুন। ২) তীর নিয়ে ভাবতে হবে না: না ট্যাপ করলে AI নিজেই ছবির গুরুত্বপূর্ণ অংশে তীর লাগবে কিনা ও কোথায় ঠিক করবে। চাইলে যে অংশটি দেখাতে চান সেখানে ট্যাপ করুন। ৩) চাইলে আঙুল টেনে ছবি সরান। (পাতা স্ক্রল করতে ছবির বাইরের ফাঁকা অংশে আঙুল রাখুন।)</p>'}</div>`;
     cur.ui.active.forEach((ci, k) => { html += viewWord(ci, k); });
-    if (isShortMode(cur.cand.mode)) html += viewCustomScript();
     const done = cur.ui.active.filter((ci) => !!pickOf(ci)).length;
     const n = cur.ui.active.length;
     html += `<div class="sticky"><div class="inner">
@@ -332,48 +335,6 @@
       <div class="muted" style="text-align:center;margin-top:4px">${isReady() ? 'সব ঠিক আছে, Build চাপুন' : `${bn(done)}/${bn(n)} শব্দ প্রস্তুত। ${TEXT_MODES.includes(cur.cand.mode) ? '' : 'প্রতিটির ছবি বাছুন।'}`}</div>
     </div></div>`;
     return html;
-  }
-
-  function customScriptCount() {
-    const count = (cur && cur.cand && cur.cand.words_per_video) || wordsPerVideo() || 3;
-    return Math.max(1, Math.min(10, Number(count) || 3));
-  }
-  function customScriptValidation() {
-    if (!cur || !cur.cand || !isShortMode(cur.cand.mode) || !String(cur.ui.scriptText || '').trim()) return null;
-    return W.validateCustomScript(cur.cand.mode, cur.ui.scriptText, customScriptCount());
-  }
-  function viewCustomScript() {
-    const mode = cur.cand.mode, raw = String(cur.ui.scriptText || ''), prompt = String(cur.ui.scriptPrompt || '');
-    const checked = !!cur.ui.scriptChecked, validation = customScriptValidation();
-    const items = validation && validation.items || [];
-    const images = cur.ui.scriptImages || {};
-    const imageArea = validation && validation.ok && mode in IMAGE_POLICY
-      ? `<div class="script-images"><h3>Script-এর ছবিগুলো</h3>
-          <p class="hint">${imagesRequired(mode) ? 'প্রতিটি item-এর জন্য নিজের ছবি দিন।' : 'ছবি ঐচ্ছিক। কিছু item-এ ছবি দিলে সব item-এ ছবি দিন; না হলে ভিডিওটি text-only হবে।'}</p>
-          ${items.map((it) => `<div class="row script-image-row"><span>${esc(it.id)} ${images[it.id] ? '✓ uploaded' : ''}</span>
-            <label class="btn small" style="cursor:pointer">ছবি দিন<input type="file" accept="image/*" hidden data-script-image="${esc(it.id)}"></label></div>`).join('')}
-        </div>` : '';
-    const imageReady = mode !== 'prepositions' || (validation && validation.ok && items.every((it) => !!images[it.id]));
-    const canBuild = !!(checked && validation && validation.ok && imageReady && !busy);
-    return `<section class="card custom-script">
-      <h2>নিজের Script ব্যবহার করুন</h2>
-      <p class="hint">এখানে শুধু lesson text থাকবে। Animation, layout, sound ও subtitle engine নিজে তৈরি করবে।</p>
-      <div class="row"><button class="btn" data-act="get-script-prompt">Get prompt</button>
-        ${prompt ? '<button class="btn small" data-act="copy-script-prompt">Prompt copy করুন</button>' : ''}</div>
-      ${prompt ? `<label class="field" for="script-prompt">AI agent-এর জন্য prompt</label><textarea id="script-prompt" rows="9" readonly>${esc(prompt)}</textarea>` : ''}
-      <label class="field" for="custom-script-text">Paste script JSON</label>
-      <textarea id="custom-script-text" data-script-text rows="9" spellcheck="false" autocapitalize="off" placeholder='{"items":[...]}'>${esc(raw)}</textarea>
-      <div class="row" style="margin-top:8px">
-        <label class="btn small" style="cursor:pointer">JSON file upload<input type="file" accept="application/json,.json,text/plain" hidden data-script-file></label>
-        <button class="btn small" data-act="validate-script" ${busy ? 'disabled' : ''}>Script যাচাই করুন</button>
-      </div>
-      ${checked && validation ? (validation.ok
-        ? `<p class="notice ok">Script ঠিক আছে: ${bn(items.length)}টি item পাওয়া গেছে।</p>`
-        : `<div class="notice bad"><strong>Script-এ সমস্যা আছে</strong>${validation.errors.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`) : ''}
-      ${imageArea}
-      <button class="btn primary" style="margin-top:12px" data-act="custom-build" ${canBuild ? '' : 'disabled'}>এই Script দিয়ে Build করুন</button>
-      ${imagesRequired(mode) && validation && validation.ok && !imageReady ? '<p class="hint">Build-এর আগে প্রতিটি preposition item-এর ছবি upload করুন।</p>' : ''}
-    </section>`;
   }
 
   function badgeFor(t) {
@@ -617,87 +578,6 @@
     } finally { clearBusy(); }
   }
 
-  async function uploadScriptImage(itemId, file) {
-    const c = needClient();
-    if (!c || !file) return;
-    if (file.size > MAX_UPLOAD * 3) { toast('bad', 'ছবি অনেক বড়।', 'ছবিটি ৩০ MB-এর নিচে হতে হবে।'); return; }
-    setBusy('Script-এর ছবি পাঠানো হচ্ছে…');
-    try {
-      const { im, url } = await loadImg(file);
-      let out = await toJpeg(im, 3000, 0.92);
-      for (let q = 0.85; out.blob.size > MAX_UPLOAD && q > 0.4; q -= 0.15) out = await toJpeg(im, 3000, q);
-      if (out.blob.size > MAX_UPLOAD) throw Object.assign(new Error('too big'), { status: 413 });
-      URL.revokeObjectURL(url);
-      const path = `sessions/${cur.sid}/uploads/script_${itemId}_${Date.now().toString(36)}.jpg`;
-      await c.putState(path, await blobB64(out.blob), `upload script image ${cur.sid}`);
-      cur.ui.scriptImages = cur.ui.scriptImages || {};
-      cur.ui.scriptImages[itemId] = { path };
-      saveUI();
-      notice = null;
-    } catch (e) {
-      notice = e.status === 413 ? { kind: 'bad', title: 'ছবি ১০ MB-এর বেশি।', text: 'ছোট মাপের ছবি দিন।' } : errFromGH(e);
-    } finally { clearBusy(); }
-  }
-
-  function copyText(text) {
-    const value = String(text || '');
-    const fallback = () => {
-      const box = document.createElement('textarea');
-      box.value = value; box.setAttribute('readonly', '');
-      box.style.position = 'fixed'; box.style.opacity = '0';
-      document.body.appendChild(box); box.select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-      box.remove();
-      if (!ok) throw new Error('clipboard unavailable');
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(value).catch(fallback);
-    }
-    fallback();
-    return Promise.resolve();
-  }
-
-  async function doCustomBuild() {
-    if (busy || !cur || !cur.cand || !isShortMode(cur.cand.mode)) return;
-    const mode = cur.cand.mode, validation = customScriptValidation();
-    if (!validation || !validation.ok) {
-      cur.ui.scriptChecked = true; saveUI(); render(true);
-      toast('bad', 'Script যাচাই হয়নি।', 'বাংলা error message দেখে JSON ঠিক করুন।'); return;
-    }
-    const items = validation.items, images = cur.ui.scriptImages || {};
-    if (mode === 'prepositions' && !items.every((it) => !!images[it.id])) {
-      toast('warn', 'প্রতিটি item-এর ছবি প্রয়োজন।', 'Prepositions mode-এ সব script item-এর জন্য ছবি upload করুন।'); return;
-    }
-    const c = needClient(); if (!c) return;
-    const payload = { mode, items };
-    const scriptPath = `sessions/${cur.sid}/script.json`;
-    const imageMap = {};
-    items.forEach((it) => { if (images[it.id]) imageMap[it.id] = { upload: images[it.id].path }; });
-    const selection = W.buildShortSelection({ sid: cur.sid, theme: cfg.theme, mode,
-      ids: items.map((it) => it.id), images: imageMap, script: scriptPath });
-    if (selection.length > 60000) { toast('bad', 'Script selection অনেক বড়।', 'কম item বা ছোট ID ব্যবহার করুন।'); return; }
-    saveSession({ id: cur.sid, status: 'building' });
-    notice = null; cur.error = null; cur.build = null;
-    setBusy('Custom script সংরক্ষণ হচ্ছে…');
-    try {
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      await c.putState(scriptPath, await blobB64(blob), `save custom script ${cur.sid}`);
-      setBusy('Custom script দিয়ে ভিডিও তৈরি হচ্ছে…');
-      const run = await runWorkflow('build.yml', { session_id: cur.sid, selection }, cur.sid,
-        'Custom script দিয়ে ভিডিও বানানো হচ্ছে…');
-      const bj = await client().readStateJson(`sessions/${cur.sid}/build.json`).catch(() => null);
-      if (run.conclusion === 'success' && bj && bj.state === 'done') {
-        await showBuild(bj); saveSession({ id: cur.sid, status: 'done', tag: bj.tag });
-      } else {
-        cur.error = errFromCode(bj && bj.code || 'unknown', bj && bj.detail, run.html_url);
-        saveSession({ id: cur.sid, status: 'error' });
-      }
-    } catch (e) {
-      cur.error = errFromGH(e); saveSession({ id: cur.sid, status: 'ready' });
-    } finally { clearBusy(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-  }
-
   /* ---------------- build ---------------- */
   async function doBuild() {
     if (busy || !isReady()) return;
@@ -751,13 +631,10 @@
     let rel = null;
     try { rel = await client().releaseByTag(bj.tag); } catch (e) { /* show without links */ }
     const asset = (n) => rel && (rel.assets || []).find((a) => a.name === n);
-    cur.build = { tag: bj.tag, words: bj.words || [], voices: bj.voices || {}, flagged: bj.flagged || [],
-      caption: bj.caption_text || (bj.caption && bj.caption.text) || '', rel,
-      video: asset('video.mp4'), cover: asset('cover.jpg'), sheet: asset('contact-sheet.jpg'),
-      credits: asset('credits.json'), captionFile: asset('caption.txt'), captionJson: asset('caption.json') };
+    cur.build = { tag: bj.tag, caption: bj.caption || '', words: bj.words || [], voices: bj.voices || {}, flagged: bj.flagged || [], rel,
+      video: asset('video.mp4'), cover: asset('cover.jpg'), sheet: asset('contact-sheet.jpg'), credits: asset('credits.json') };
   }
-  function viewBuild() {
-    const b = cur.build;
+  function viewBuild(b = cur.build) {
     const a = (x, label, dl) => x ? `<a class="btn small" href="${esc(x.browser_download_url)}" ${dl ? 'download' : 'target="_blank" rel="noopener"'}>${label}</a>` : '';
     const eng = Object.keys(b.voices).map((k) => `${k} ×${b.voices[k]}`).join(', ');
     return `<section class="card"><h2>ভিডিও তৈরি হয়েছে 🎉</h2>
@@ -767,12 +644,113 @@
       <div class="row" style="margin-top:12px">
         ${a(b.video, 'ভিডিও ডাউনলোড করুন', true).replace('btn small', 'btn primary')}
         ${a(b.cover, 'Cover')}${a(b.sheet, 'Contact sheet')}${a(b.credits, 'Credits')}
-        ${a(b.captionFile, 'Caption .txt', true)}${a(b.captionJson, 'Caption .json', true)}
         ${b.rel ? `<a class="btn small" href="${esc(b.rel.html_url)}" target="_blank" rel="noopener">Release পাতা</a>` : ''}
       </div>
-      ${b.caption ? `<h3>Post caption</h3><textarea id="build-caption" rows="7" readonly>${esc(b.caption)}</textarea>
-        <div class="row"><button class="btn" data-act="copy-caption">Copy caption</button></div>` : ''}
+      ${b.caption ? `<label class="field" for="caption">Caption</label>
+      <textarea id="caption" rows="9" readonly>${esc(b.caption)}</textarea>
+      <div class="row"><button class="btn" data-act="copy" data-from="caption">Copy caption</button></div>` : ''}
       <p class="muted">ছবি Pixabay থেকে। ফটোগ্রাফারদের নাম Release-এর নোটে আছে। পোস্টের বর্ণনায় দিলে ভালো।</p></section>`;
+  }
+
+  /* clipboard with a fallback for browsers that block navigator.clipboard */
+  async function copyFrom(id) {
+    const el = $('#' + id);
+    if (!el) return;
+    let ok = false;
+    try { await navigator.clipboard.writeText(el.value); ok = true; } catch (e) {
+      el.focus(); el.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    }
+    notice = ok ? { kind: '', title: 'কপি হয়েছে।', text: '' } : { kind: 'warn', title: 'কপি হয়নি।', text: 'লেখাটি চেপে ধরে নিজে কপি করুন।' };
+  }
+
+  /* ---------------- CUSTOM SCRIPT ---------------- */
+  const custom = { mode: 'grammar_quiz', count: 3, level: 'A2', prompt: '', text: '', errors: [], items: null, files: {}, build: null, error: null };
+  function viewCustom() {
+    const noTok = !cfg.token || !cfg.repo;
+    const modes = Object.keys(W.SCRIPT_SCHEMA);
+    const opt = (v, label, cur_) => `<option value="${v}" ${String(cur_) === String(v) ? 'selected' : ''}>${label}</option>`;
+    const policy = IMAGE_POLICY[custom.mode];
+    return `${custom.build ? viewBuild(custom.build) : ''}
+    <section class="card"><h2>নিজের স্ক্রিপ্ট</h2>
+      <p class="muted">১) “Get prompt” চেপে প্রম্পট কপি করুন। ২) যেকোনো AI-কে দিন। ৩) উত্তর (JSON) নিচে পেস্ট করে যাচাই করুন।</p>
+      <label class="field" for="c-mode">Mode</label>
+      <select id="c-mode">${modes.map((m) => opt(m, MODE_BN[m], custom.mode)).join('')}</select>
+      <label class="field" for="c-count">কয়টি item</label>
+      <select id="c-count">${[1, 2, 3, 4, 5].map((n) => opt(n, bn(n), custom.count)).join('')}</select>
+      <label class="field" for="c-level">Level</label>
+      <select id="c-level">${['A1', 'A2', 'B1'].map((l) => opt(l, l, custom.level)).join('')}</select>
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="get-prompt">Get prompt</button></div>
+      ${custom.prompt ? `<textarea id="c-prompt" rows="8" readonly>${esc(custom.prompt)}</textarea>
+      <div class="row"><button class="btn" data-act="copy" data-from="c-prompt">প্রম্পট কপি করুন</button></div>` : ''}
+      <label class="field" for="c-text">স্ক্রিপ্ট পেস্ট করুন</label>
+      <textarea id="c-text" rows="8" spellcheck="false" placeholder='{"mode":"...","items":[...]}'>${esc(custom.text)}</textarea>
+      <label class="field" for="c-file">অথবা ফাইল দিন (.json / .txt)</label>
+      <input id="c-file" type="file" accept=".json,.txt,application/json,text/plain">
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="check-script">যাচাই করুন</button></div>
+      ${custom.errors.length ? `<div class="notice bad" role="alert"><strong>স্ক্রিপ্টে ভুল আছে</strong>${custom.errors.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
+      ${custom.error ? `<div class="notice ${custom.error.kind || 'bad'}"><strong>${esc(custom.error.title)}</strong>${esc(custom.error.text)}${custom.error.link ? ` <a href="${esc(custom.error.link)}" target="_blank" rel="noopener">লগ দেখুন</a>` : ''}</div>` : ''}
+      ${custom.items ? `<div class="notice"><strong>স্ক্রিপ্ট ঠিক আছে (${bn(custom.items.length)}টি item)</strong>${policy ? (policy === 'required' ? 'প্রতিটি item-এর একটি ছবি আবশ্যক।' : 'ছবি ঐচ্ছিক। কিছুতে ছবি দিলে বাকিগুলোতে আঁকা কার্ড বসবে।') : ''}</div>
+      ${policy ? custom.items.map((it) => `<label class="field">${esc(it.preposition || `${it.verb} ${it.particle}`)}${custom.files[it.id] ? ' ✓ ' + esc(custom.files[it.id].name) : ''}</label>
+        <input type="file" accept="image/*" data-cimg="${esc(it.id)}">`).join('') : ''}
+      <button class="btn primary big" data-act="build-script" ${busy || noTok ? 'disabled' : ''}>এই স্ক্রিপ্টে ভিডিও বানান</button>` : ''}
+    </section>`;
+  }
+
+  const resetScript = () => { custom.items = null; custom.errors = []; custom.error = null; custom.files = {}; };
+  function checkScript() {
+    const r = W.validateScript(custom.mode, custom.text);
+    resetScript();
+    custom.errors = r.errors;
+    custom.items = r.ok ? r.items : null;
+  }
+
+  async function buildScript() {
+    const c = needClient();
+    if (!c || busy || !custom.items) return;
+    const { mode, items, files } = custom;
+    if (imagesRequired(mode) && !items.every((it) => files[it.id])) {
+      custom.error = { kind: 'bad', title: 'ছবি বাকি আছে।', text: 'প্রতিটি item-এর জন্য একটি ছবি দিন।' };
+      return;
+    }
+    const sid = W.newSessionId();
+    custom.error = null; custom.build = null;
+    try {
+      setBusy('স্ক্রিপ্ট পাঠানো হচ্ছে…');
+      const images = {};
+      if (mode in IMAGE_POLICY) {
+        for (let i = 0; i < items.length; i++) {
+          const file = files[items[i].id];
+          if (!file) continue;
+          const { im, url } = await loadImg(file);
+          let out = await toJpeg(im, 3000, 0.92);
+          for (let q = 0.85; out.blob.size > MAX_UPLOAD && q > 0.4; q -= 0.15) out = await toJpeg(im, 3000, q);
+          URL.revokeObjectURL(url);
+          const path = `sessions/${sid}/uploads/${i}-${Date.now().toString(36)}.jpg`;
+          await c.putState(path, await blobB64(out.blob), `upload ${sid}`);
+          images[items[i].id] = { upload: path };
+        }
+      }
+      const script = `sessions/${sid}/script.json`;
+      await c.putState(script, W.utf8B64(JSON.stringify({ mode, items }, null, 1)), `script ${sid}`);
+      const selection = W.buildShortSelection({ sid, theme: cfg.theme, mode, ids: items.map((x) => x.id), images, script });
+      saveSession({ id: sid, status: 'building', mode });
+      const run = await runWorkflow('build.yml', { session_id: sid, selection }, sid, 'ভিডিও বানানো হচ্ছে… (২–৫ মিনিট)');
+      const bj = await c.readStateJson(`sessions/${sid}/build.json`).catch(() => null);
+      if (run.conclusion === 'success' && bj && bj.state === 'done') {
+        const keep = cur; cur = { sid };
+        await showBuild(bj);
+        custom.build = cur.build; cur = keep;
+        saveSession({ id: sid, status: 'done', tag: bj.tag });
+      } else {
+        custom.error = errFromCode(bj && bj.code ? bj.code : 'unknown', bj && bj.detail, run.html_url);
+        if (bj && bj.detail) custom.error.text += ' (' + bj.detail + ')';
+        saveSession({ id: sid, status: 'error' });
+      }
+    } catch (e) {
+      custom.error = errFromGH(e);
+      if (e && e.status === 404) custom.error.text += ' state ব্রাঞ্চ না থাকলে আগে একবার উপরের সাধারণ ভিডিও বানান।';
+    } finally { clearBusy(); }
   }
 
   /* ---------------- SETTINGS ---------------- */
@@ -852,11 +830,10 @@
       clearfocus: () => { const p = pickOf(ci); if (p) { p.focus = null; saveUI(); } },
       more: () => moreImages(ci),
       build: doBuild,
-      'get-script-prompt': () => { cur.ui.scriptPrompt = W.buildScriptPrompt(cur.cand.mode, customScriptCount(), cur.cand.level || 'mixed'); saveUI(); },
-      'copy-script-prompt': () => copyText(cur.ui.scriptPrompt).then(() => toast('', 'Prompt copy হয়েছে।', 'এটি external AI agent-এ paste করুন।')),
-      'validate-script': () => { cur.ui.scriptChecked = true; saveUI(); },
-      'custom-build': doCustomBuild,
-      'copy-caption': () => copyText(cur.build && cur.build.caption).then(() => toast('', 'Caption copy হয়েছে।', 'এখন যেকোনো short-video platform-এ paste করুন।')),
+      copy: () => copyFrom(b.dataset.from),
+      'get-prompt': () => { custom.prompt = W.scriptPrompt(custom.mode, custom.count, custom.level); },
+      'check-script': checkScript,
+      'build-script': buildScript,
       'save-settings': () => {
         const t = $('#tok').value.trim(), r = $('#repo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
         store.set('wc.token', t); if (r) store.set('wc.repo', r); else store.del('wc.repo');
@@ -870,12 +847,6 @@
     };
     if (H[act]) { e.preventDefault(); Promise.resolve(H[act]()).then(() => render(true)); }
   });
-  document.addEventListener('input', (e) => {
-    if (e.target.matches('[data-script-text]') && cur) {
-      cur.ui.scriptText = e.target.value; cur.ui.scriptChecked = false; saveUI();
-    }
-  });
-
   function refreshObjectTopics() {
     const cat = $('#cat'), level = $('#level');
     if (!cat || !level) return;
@@ -886,18 +857,23 @@
     cat.value = topics.includes(old) ? old : '';
   }
 
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'c-text') {
+      custom.text = e.target.value;
+      if (custom.items) { resetScript(); render(true); const t = $('#c-text'); if (t) t.focus(); }   // edited: re-check
+    }
+  });
   document.addEventListener('change', (e) => {
-    const customFile = e.target.closest('[data-script-file]');
-    if (customFile) {
-      const file = customFile.files && customFile.files[0]; customFile.value = '';
-      if (!file) return;
-      if (file.size > 512000) { toast('bad', 'Script file অনেক বড়।', 'সর্বোচ্চ ৫০০ KB JSON file দিন।'); return; }
-      file.text().then((value) => { if (cur) { cur.ui.scriptText = value; cur.ui.scriptChecked = true; saveUI(); render(true); } })
-        .catch(() => toast('bad', 'ফাইল পড়া যায়নি।', 'UTF-8 JSON file দিন।'));
+    const t = e.target;
+    if (t.id === 'c-mode') { custom.mode = t.value; custom.prompt = ''; resetScript(); render(true); return; }
+    if (t.id === 'c-count') { custom.count = +t.value; return; }
+    if (t.id === 'c-level') { custom.level = t.value; return; }
+    if (t.dataset && t.dataset.cimg) { if (t.files[0]) custom.files[t.dataset.cimg] = t.files[0]; render(true); return; }
+    if (t.id === 'c-file') {
+      const file = t.files && t.files[0];
+      if (file) file.text().then((x) => { custom.text = x; checkScript(); render(true); });
       return;
     }
-    const scriptImage = e.target.closest('[data-script-image]');
-    if (scriptImage) { const file = scriptImage.files && scriptImage.files[0]; const id = scriptImage.dataset.scriptImage; scriptImage.value = ''; uploadScriptImage(id, file).then(() => render(true)); return; }
     const f = e.target.closest('[data-up]');
     if (f) { const file = f.files && f.files[0]; f.value = ''; uploadOwn(+f.dataset.up, file).then(() => render(true)); return; }
     if (e.target.id === 'theme') { store.set('wc.theme', e.target.value); }

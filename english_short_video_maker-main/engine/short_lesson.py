@@ -41,6 +41,9 @@ class ClipSpec:
     role: str = NARRATOR      # VoiceEngine role: "question" | "answer"
     slow: bool = False
     focus: object = None      # part of the step highlighted while this clip plays
+    style: str = ""           # "explain" = slower, conversational delivery
+    pause: float | None = None  # silence before this clip (None = timeline default)
+    caption: str = ""         # readable form of `text` for subtitles ("" = use text)
 
 
 @dataclass
@@ -121,56 +124,108 @@ def voices_distinct(settings) -> bool:
             and getattr(settings, "edge_voice_question", "") != getattr(settings, "edge_voice_answer", ""))
 
 
+# ------------------------------------------------------------------ narration + subtitles
+_CONTRACT = [(r"\bdo not\b", "don't"), (r"\bdoes not\b", "doesn't"), (r"\bdid not\b", "didn't"),
+             (r"\bis not\b", "isn't"), (r"\bare not\b", "aren't"), (r"\bcannot\b", "can't"),
+             (r"\bit is(?= [a-z])", "it's"), (r"\byou are(?= [a-z])", "you're"),
+             (r"\bwe are(?= [a-z])", "we're"), (r"\bthey are(?= [a-z])", "they're"),
+             (r"\bthat is(?= [a-z])", "that's")]
+MAX_CLIP_CHARS = 180          # Groq Orpheus accepts 200 characters; leave room for a vocal tag
+# spoken openers that the on-screen label already says (RULE, WHY, EXAMPLE, ...)
+_LEAD_INS = re.compile(r"^(for example|find the mistake|the correct sentence is|key phrase|"
+                       r"the correct answer is [abc]|here is the rule|here is why|quick tip|"
+                       r"watch out|compare these)\b ?")
+EXTRA_FIELDS = (("tip", "TIP", "Quick tip.", "accent"),
+                ("common_mistake", "WATCH OUT", "Watch out.", "bad"),
+                ("contrast", "COMPARE", "Compare these.", "neutral"))
+
+
 def conversational(text: str) -> str:
-    """Use light contractions in narration without changing the on-screen copy."""
-    t = " ".join(str(text or "").split())
-    replacements = ((r"\bdo not\b", "don't"), (r"\bdoes not\b", "doesn't"),
-                    (r"\bdid not\b", "didn't"), (r"\bis not\b", "isn't"),
-                    (r"\bare not\b", "aren't"), (r"\bwas not\b", "wasn't"),
-                    (r"\bwere not\b", "weren't"), (r"\bit is\b", "it's"),
-                    (r"\bthat is\b", "that's"), (r"\byou are\b", "you're"),
-                    (r"\byou have\b", "you've"), (r"\bthere is\b", "there's"))
-    for pattern, value in replacements:
-        t = re.sub(pattern, value, t, flags=re.IGNORECASE)
-    return t
+    """Add contractions outside 'quoted examples' (quoted words are the lesson itself)."""
+    parts = re.split(r"((?<![A-Za-z])'[^']*'(?![A-Za-z]))", " ".join(str(text).split()))
+    for i in range(0, len(parts), 2):
+        for pat, rep in _CONTRACT:
+            parts[i] = re.sub(pat, lambda m, r=rep: r[0].upper() + r[1:] if m.group(0)[0].isupper() else r,
+                              parts[i], flags=re.I)
+    return "".join(parts)
 
 
-def explanation_clips(key: str, text: str, role: str = NARRATOR) -> list:
-    """Break longer explanations into sentence clips; timeline adds natural clip gaps."""
-    spoken = conversational(speak(text))
-    parts = [x.strip() for x in re.split(r"(?<=[.!?])\s+", spoken) if x.strip()]
-    if not parts:
-        parts = [spoken]
-    return [ClipSpec(key if len(parts) == 1 else f"{key}.s{j}", part, role, slow=True)
-            for j, part in enumerate(parts)]
+def sentences(text: str, limit: int = MAX_CLIP_CHARS) -> list:
+    out = []
+    for s in re.split(r"(?<=[.!?])\s+(?=['\"]?[A-Z])", " ".join(str(text).split())):
+        while len(s) > limit:
+            cut = s.rfind(", ", 0, limit)
+            cut = cut + 1 if cut > 40 else s.rfind(" ", 0, limit)
+            if cut <= 0:
+                break
+            out.append(s[:cut].strip())
+            s = s[cut:].strip()
+        if s:
+            out.append(s)
+    return out
 
 
-def subtitle_needed(spoken: str, visible: list[str]) -> bool:
-    """True only when the complete narrated idea is not already represented on screen."""
-    def norm(value: str) -> str:
-        return " ".join(re.findall(r"[a-z0-9']+", str(value or "").lower()))
+def explain_clips(key: str, text: str, lead: str = "") -> list:
+    """Sentence-level clips for explanation narration. The first clip keeps `key`."""
+    said = ([lead] if lead else []) + sentences(conversational(text))
+    return [ClipSpec(key if n == 0 else f"{key}.{n}", speak(s), NARRATOR, style="explain", caption=s)
+            for n, s in enumerate(said)]
 
-    display_parts = [norm(x) for x in visible if norm(x)]
-    display_joined = " ".join(display_parts)
-    text = norm(spoken)
-    for prefix in ("for example", "here's an example", "find the mistake",
-                   "the correct sentence is", "key phrase"):
-        if text.startswith(prefix + " "):
-            text = text[len(prefix):].strip()
-            break
-    if not text or text in display_joined:
-        return False
-    visible_tokens = set(re.findall(r"[a-z0-9']+", display_joined))
-    tokens = [x for x in re.findall(r"[a-z0-9']+", text)
-              if x not in {"a", "an", "the", "is", "are", "was", "were", "to", "of", "and", "for", "in", "on"}]
-    return not tokens or not all(token in visible_tokens for token in tokens)
+
+def _norm(text: str) -> str:
+    t = speak(text).lower()
+    for a, b in (("don't", "do not"), ("doesn't", "does not"), ("didn't", "did not"), ("isn't", "is not"),
+                 ("aren't", "are not"), ("can't", "cannot"), ("it's", "it is"), ("you're", "you are"),
+                 ("we're", "we are"), ("they're", "they are"), ("that's", "that is"),
+                 ("here's", "here is")):
+        t = t.replace(a, b)
+    return " ".join(w.strip("'") for w in re.findall(r"[a-z0-9']+", t))
+
+
+def subtitle_for(step: "StepSpec", clip: ClipSpec) -> str:
+    """The part of a clip that is NOT already readable on screen ("" = no subtitle)."""
+    shown = [_norm(t) for t in displayed_texts(step)]
+    for b in step.blocks:
+        if b["type"] == "options":
+            shown += [_norm(f"{letter} {item}") for letter, item in zip(b["letters"], b["items"])]
+    everything = " ".join(x for x in shown if x)
+
+    def visible(n: str) -> bool:
+        n = _LEAD_INS.sub("", n).strip()
+        if not n or any(f" {n} " in f" {s} " for s in shown + [everything]):
+            return True
+        a, sep, b = n.partition(" means ")
+        return bool(sep) and visible(a) and visible(b)
+
+    hidden = [s for s in sentences(clip.caption or clip.text, 10 ** 6) if not visible(_norm(s))]
+    return " ".join(hidden)
 
 
 # ------------------------------------------------------------------ block builders
 def panel(label: str, text=None, tone: str = "neutral", lines=None, dim: bool = False,
-          strike: bool = False, compact: bool = False) -> dict:
+          strike: bool = False, compact: bool = False, hl: dict | None = None) -> dict:
     return {"type": "panel", "label": label, "text": text, "lines": list(lines or []),
-            "tone": tone, "dim": dim, "strike": strike, "compact": compact}
+            "tone": tone, "dim": dim, "strike": strike, "compact": compact, "hl": dict(hl or {})}
+
+
+_IRREGULAR = {"run": "ran", "give": "gave given", "get": "got", "come": "came", "take": "took taken",
+              "put": "putting", "look": "looked looking",
+              "find": "found", "wake": "woke woken", "break": "broke broken"}
+
+
+def highlights(verb: str, particle: str) -> dict:
+    """lower-case word -> "verb" | "particle" (coloured and underlined by the renderer)."""
+    out = {w: "particle" for w in particle.lower().split()}
+    v = verb.lower()
+    if v:
+        forms = [v, v + "s", v + "ed", v + "ing", v.rstrip("e") + "ing", v + v[-1] + "ing",
+                 v + v[-1] + "ed"] + _IRREGULAR.get(v, "").split()
+        out.update({w: "verb" for w in forms})
+    return out
+
+
+def connector_block() -> dict:
+    return {"type": "connector"}
 
 
 def options_block(items, correct=None, follow_focus: bool = False) -> dict:
@@ -178,12 +233,13 @@ def options_block(items, correct=None, follow_focus: bool = False) -> dict:
             "follow_focus": follow_focus, "letters": list(LETTERS[:len(items)])}
 
 
-def term_block(text: str, chip: str, small: bool = False) -> dict:
-    return {"type": "term", "text": text, "chip": chip, "small": small}
+def term_block(text: str, chip: str, small: bool = False, particle: str = "") -> dict:
+    return {"type": "term", "text": text, "chip": chip, "small": small, "particle": particle}
 
 
-def image_block(path) -> dict:
-    return {"type": "image", "path": str(path)}
+def image_block(path, card: str = "") -> dict:
+    """A photo, or (path empty) a drawn keyword card that fills the same slot."""
+    return {"type": "image", "path": str(path or ""), "card": card}
 
 
 def bubble_block(speaker: str, text: str, side: str, active: bool) -> dict:
@@ -207,6 +263,12 @@ def _grammar(item: dict, i: int) -> list:
     clips = [ClipSpec(f"i{i}.q", speak(q), PROMPTER)]
     clips += [ClipSpec(f"i{i}.opt{k}", f"{LETTERS[k]}. {speak(o)}", PROMPTER, focus=k)
               for k, o in enumerate(opts)]
+    rule_blocks = [panel("ANSWER", f"{LETTERS[ci]}. {opts[ci]}", tone="good", compact=True),
+                   panel("RULE", item["rule"], tone="accent")]
+    rule_clips = explain_clips(f"i{i}.rule", item["rule"], "Here's the rule.")
+    if item.get("explain"):
+        rule_blocks.append(panel("WHY", item["explain"], compact=True))
+        rule_clips += explain_clips(f"i{i}.explain", item["explain"])
     return [
         StepSpec(i, "question", "content", [qpanel, options_block(opts, follow_focus=True)],
                  clips, cover=True),
@@ -214,14 +276,11 @@ def _grammar(item: dict, i: int) -> list:
         StepSpec(i, "answer", "content", [qpanel, options_block(opts, correct=ci)],
                  [ClipSpec(f"i{i}.ans", f"The correct answer is {LETTERS[ci]}. {speak(opts[ci])}.",
                            NARRATOR)]),
-        StepSpec(i, "rule", "content",
-                 [panel("ANSWER", f"{LETTERS[ci]}. {opts[ci]}", tone="good", compact=True),
-                  panel("RULE", item["rule"], tone="accent")],
-                 explanation_clips(f"i{i}.rule", item["rule"])),
+        StepSpec(i, "rule", "content", rule_blocks, rule_clips),
         StepSpec(i, "example", "content",
                  [panel("ANSWER", f"{LETTERS[ci]}. {opts[ci]}", tone="good", compact=True),
                   panel("EXAMPLE", item["example"])],
-                 explanation_clips(f"i{i}.ex", item['example'])),
+                 [ClipSpec(f"i{i}.ex", f"For example. {speak(item['example'])}", NARRATOR)]),
     ]
 
 
@@ -239,52 +298,62 @@ def _fix(item: dict, i: int) -> list:
                  cover=True),
         StepSpec(i, "reason", "content",
                  [panel("CORRECT", right, tone="good", compact=True),
-                  panel("WHY", item["reason"], tone="accent")],
-                 explanation_clips(f"i{i}.reason", item["reason"])),
+                  panel("WHY", item.get("explain") or item["reason"], tone="accent")],
+                 explain_clips(f"i{i}.reason", item.get("explain") or item["reason"], "Here's why.")),
         StepSpec(i, "example", "content",
                  [panel("CORRECT", right, tone="good", compact=True),
                   panel("EXAMPLE", item["example"])],
-                 explanation_clips(f"i{i}.ex", item['example'])),
+                 [ClipSpec(f"i{i}.ex", f"For example. {speak(item['example'])}", NARRATOR)]),
     ]
+
+
+def _image_blocks(image) -> list:
+    if not image:
+        return []
+    if isinstance(image, dict):                       # drawn card for a photo-less item
+        return [image_block("", image["card"])]
+    return [image_block(image)]
 
 
 def _phrasal(item: dict, i: int, image) -> list:
     phrase = f"{item['verb']} {item['particle']}"
-    img = [image_block(image)] if image else []
-    term = term_block(phrase, "PHRASAL VERB")
-    term.update(verb=item["verb"], particle=item["particle"])
-    small = term_block(phrase, "PHRASAL VERB", small=True)
-    small.update(verb=item["verb"], particle=item["particle"])
+    img = _image_blocks(image)
+    term = term_block(phrase, "PHRASAL VERB", particle=item["particle"])
+    small = term_block(phrase, "PHRASAL VERB", small=True, particle=item["particle"])
     ex1, ex2 = item["examples"]
     meaning = panel("MEANING", item["meaning"], tone="accent")
+    hl = highlights(item["verb"], item["particle"])
     return [
         StepSpec(i, "term", "content", img + [term],
                  [ClipSpec(f"i{i}.term", speak(phrase), PROMPTER)]),
         StepSpec(i, "meaning", "content", img + [term, meaning],
-                 [ClipSpec(f"i{i}.meaning", conversational(f"{speak(phrase)} means {speak(item['meaning'])}."), NARRATOR, slow=True)],
+                 [ClipSpec(f"i{i}.meaning", f"{speak(phrase)} means {speak(item['meaning'])}.", NARRATOR,
+                           style="explain")],
                  cover=True),
-        StepSpec(i, "example1", "content", img + [small, panel("EXAMPLE 1", ex1)],
-                 explanation_clips(f"i{i}.ex1", ex1)),
+        StepSpec(i, "example1", "content", img + [small, panel("EXAMPLE 1", ex1, hl=hl)],
+                 [ClipSpec(f"i{i}.ex1", speak(ex1), NARRATOR)]),
         StepSpec(i, "example2", "content",
-                 img + [small, panel("EXAMPLE 1", ex1, dim=True), panel("EXAMPLE 2", ex2)],
-                 explanation_clips(f"i{i}.ex2", ex2)),
+                 img + [small, panel("EXAMPLE 1", ex1, dim=True), panel("EXAMPLE 2", ex2, hl=hl)],
+                 [ClipSpec(f"i{i}.ex2", speak(ex2), NARRATOR)]),
     ]
 
 
 def _preposition(item: dict, i: int, image) -> list:
     word = item["preposition"]
-    img = [image_block(image)] if image else []
+    img = _image_blocks(image)
     term = term_block(word, "PREPOSITION")
     small = term_block(word, "PREPOSITION", small=True)
-    diagram = {"type": "preposition_diagram", "word": word}
     return [
         StepSpec(i, "term", "content", img + [term],
                  [ClipSpec(f"i{i}.term", speak(word), PROMPTER)]),
-        StepSpec(i, "meaning", "content", img + [term, panel("MEANING", item["meaning"], tone="accent"), diagram],
-                 [ClipSpec(f"i{i}.meaning", conversational(f"{speak(word)} means {speak(item['meaning'])}."), NARRATOR, slow=True)],
+        StepSpec(i, "meaning", "content",
+                 img + [term, connector_block(), panel("MEANING", item["meaning"], tone="accent")],
+                 [ClipSpec(f"i{i}.meaning", f"{speak(word)} means {speak(item['meaning'])}.", NARRATOR,
+                           style="explain")],
                  cover=True),
-        StepSpec(i, "example", "content", img + [small, panel("EXAMPLE", item["example"])],
-                 explanation_clips(f"i{i}.ex", item['example'])),
+        StepSpec(i, "example", "content",
+                 img + [small, panel("EXAMPLE", item["example"], hl=highlights("", word))],
+                 [ClipSpec(f"i{i}.ex", f"For example. {speak(item['example'])}", NARRATOR)]),
     ]
 
 
@@ -316,33 +385,39 @@ def _dialogue(item: dict, i: int, name_speakers: bool) -> list:
     return steps
 
 
-def _optional_explanation_steps(item: dict, i: int) -> list:
-    labels = (("explain", "EXPLANATION"), ("tip", "QUICK TIP"),
-              ("common_mistake", "COMMON MISTAKE"), ("contrast", "COMPARE"))
-    out = []
-    for key, label in labels:
-        text = item.get(key)
-        if not text:
-            continue
-        clips = explanation_clips(f"i{i}.{key}", text)
-        out.append(StepSpec(i, key, "content", [panel(label, text, tone="accent")], clips))
-    return out
+def _extras(mode: str, item: dict, i: int) -> list:
+    """Optional explain / tip / common_mistake / contrast steps (items without them: none)."""
+    fields = list(EXTRA_FIELDS)
+    if mode not in ("grammar_quiz", "fix_mistake"):       # those two show `explain` with the rule
+        fields.insert(0, ("explain", "WHY", "", "accent"))
+    head = {"grammar_quiz": lambda: item["options"][item["correct_index"]],
+            "fix_mistake": lambda: item["correct"],
+            "phrasal_verbs": lambda: f"{item['verb']} {item['particle']}",
+            "prepositions": lambda: item["preposition"],
+            "dialogue": lambda: item["key_phrase"]}[mode]()
+    return [StepSpec(i, key, "content",
+                     [panel("REMEMBER", head, tone="good", compact=True),
+                      panel(label, item[key], tone=tone)],
+                     explain_clips(f"i{i}.x_{key}", item[key], lead))
+            for key, label, lead, tone in fields if item.get(key)]
 
 
 def plan_item(mode: str, item: dict, index: int, image=None, name_speakers: bool = False) -> list:
+    return _base_plan(mode, item, index, image, name_speakers) + _extras(mode, item, index)
+
+
+def _base_plan(mode: str, item: dict, index: int, image=None, name_speakers: bool = False) -> list:
     if mode == "grammar_quiz":
-        steps = _grammar(item, index)
-    elif mode == "fix_mistake":
-        steps = _fix(item, index)
-    elif mode == "phrasal_verbs":
-        steps = _phrasal(item, index, image)
-    elif mode == "prepositions":
-        steps = _preposition(item, index, image)
-    elif mode == "dialogue":
-        steps = _dialogue(item, index, name_speakers)
-    else:
-        raise E.WCError(E.SELECTION_BAD, f"unknown short mode: {mode}", "plan")
-    return steps + _optional_explanation_steps(item, index)
+        return _grammar(item, index)
+    if mode == "fix_mistake":
+        return _fix(item, index)
+    if mode == "phrasal_verbs":
+        return _phrasal(item, index, image)
+    if mode == "prepositions":
+        return _preposition(item, index, image)
+    if mode == "dialogue":
+        return _dialogue(item, index, name_speakers)
+    raise E.WCError(E.SELECTION_BAD, f"unknown short mode: {mode}", "plan")
 
 
 def plan_video(mode: str, items: list, settings=None, images: dict | None = None) -> list:
@@ -353,11 +428,21 @@ def plan_video(mode: str, items: list, settings=None, images: dict | None = None
                       [ClipSpec("intro", speak(" ".join(lines)), PROMPTER)])]
     name_speakers = not voices_distinct(settings)
     for i, item in enumerate(items):
-        steps += plan_item(mode, item, i, images.get(item["id"]), name_speakers)
+        image = images.get(item["id"])
+        if mode == "phrasal_verbs" and images and not image:      # never mix photo / no-photo layouts
+            image = {"card": f"{item['verb']} {item['particle']}"}
+        steps += plan_item(mode, item, i, image, name_speakers)
     out_lines, spoken = outro_lines(mode, settings)
     handle = getattr(settings, "channel_handle", "") if settings is not None else ""
+    name = C.spoken_channel_name(settings) if settings is not None else ""
+    shown_say = spoken.replace(f"follow {name},", f"follow {handle},") if name and handle else spoken
     steps.append(StepSpec(None, "outro", "outro", [hero_block(out_lines), follow_block(handle)],
-                          [ClipSpec("outro", speak(spoken), PROMPTER)]))
+                          [ClipSpec("outro", speak(spoken), PROMPTER, caption=shown_say)]))
+    pause = float(getattr(settings, "explain_pause", 0.3))
+    for s in steps:
+        for c in s.clips:
+            if c.style == "explain":
+                c.pause = pause
     return steps
 
 
@@ -377,8 +462,6 @@ def displayed_texts(step: StepSpec) -> list:
             out += [b["speaker"], b["text"]]
         elif t == "hero":
             out += list(b["lines"])
-        elif t == "preposition_diagram":
-            out += [b["word"]]
         elif t == "follow":
             out += [b["handle"]] if b.get("handle") else []
     return out

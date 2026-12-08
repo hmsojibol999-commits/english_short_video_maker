@@ -19,6 +19,7 @@ import numpy as np
 
 from . import audio as A
 from . import build as B          # shared helpers: _download, extract_frame, publish_release
+from . import caption as CAP
 from . import config as C
 from . import errors as E
 from . import llm, media, quality, sfx
@@ -43,103 +44,47 @@ def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _prepare_item(mode: str, source: dict) -> dict:
-    """Apply the same render-facing fields that short_mode_bank.items_for adds."""
-    item = dict(source)
-    item["mode"] = mode
-    item["type"] = mode
-    item["category"] = item.get("topic", mode)
-    item["search_query"] = item.get("image_query", "")
-    item["image_check"] = item.get("image_query", "") if bank.image_policy(mode) != "none" else ""
-    if mode == "grammar_quiz":
-        item["word"] = item["question"]
-        item["answer"] = item["options"][item["correct_index"]]
-        item["label"] = item["answer"]
-    elif mode == "fix_mistake":
-        item["word"] = item["wrong"]
-        item["question"] = "Find the mistake:"
-        item["answer"] = item["correct"]
-        item["label"] = item["correct"]
-    elif mode == "phrasal_verbs":
-        item["word"] = item["verb"] + " " + item["particle"]
-        item["question"] = "What does this phrasal verb mean?"
-        item["answer"] = item["meaning"]
-        item["label"] = item["word"]
-    elif mode == "prepositions":
-        item["word"] = item["preposition"]
-        item["question"] = "Choose the correct preposition:"
-        item["answer"] = item["preposition"]
-        item["label"] = item["preposition"]
-    else:
-        item["word"] = item["scenario"]
-        item["question"] = item["scenario"]
-        item["answer"] = " ".join(turn["text"] for turn in item["turns"])
-        item["label"] = item["scenario"]
-    item["image_policy"] = bank.image_policy(mode)
-    item["slow_text"] = item["word"]
-    item["spelling"] = item["word"]
-    return item
+MAX_SCRIPT_BYTES = 40000
 
 
-def _all_script_text_ascii(value) -> bool:
-    """Validate every script string (including nested keys/metadata) as ASCII."""
-    if isinstance(value, str):
-        return value.isascii()
-    if isinstance(value, list):
-        return all(_all_script_text_ascii(item) for item in value)
-    if isinstance(value, dict):
-        return all(_all_script_text_ascii(key) and _all_script_text_ascii(item)
-                   for key, item in value.items())
-    return True
-
-
-def resolve_items(sel: ShortSelection, state: State | None = None) -> list:
-    if not sel.script:
-        by_id = {x["id"]: x for x in bank.items_for(sel.mode, "mixed")}
-        items = []
-        for item_id in sel.ids:
-            if item_id not in by_id:
-                raise E.WCError(E.SELECTION_BAD, f"ID not found in bank: {item_id}", "build")
-            items.append(by_id[item_id])
-        return items
-
+def script_items(sel: ShortSelection, state) -> list:
+    """Items of a user-written script on the state branch, validated like bank items."""
+    def bad(msg):
+        raise E.WCError(E.SELECTION_BAD, f"script: {msg}", "build")
     if state is None:
-        raise E.WCError(E.SELECTION_BAD, "custom script requires the state branch", "selection")
-    if sel.script != f"sessions/{sel.sid}/script.json":
-        raise E.WCError(E.SELECTION_BAD, "custom script path must be sessions/<sid>/script.json", "selection")
-    script_path = state.p(sel.script)
-    if not script_path.is_file():
-        raise E.WCError(E.SELECTION_BAD, f"custom script file not found: {sel.script}", "selection")
+        bad("a custom script needs the state branch")
+    path = state.p(sel.script)
+    if path.is_symlink() or not path.is_file():
+        bad(f"file not found: {sel.script}")
+    if path.stat().st_size > MAX_SCRIPT_BYTES:
+        bad("file is too large")
     try:
-        if script_path.stat().st_size > 512_000:
-            raise E.WCError(E.SELECTION_BAD, "custom script is too large (max 500 KB)", "selection")
-        payload = json.loads(script_path.read_text(encoding="utf-8"))
-    except E.WCError:
-        raise
-    except (OSError, UnicodeError, json.JSONDecodeError) as ex:
-        raise E.WCError(E.SELECTION_BAD, f"cannot read custom script JSON: {ex}", "selection")
-    if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
-        raise E.WCError(E.SELECTION_BAD, "custom script must be an object with an items array", "selection")
-    if payload.get("mode") not in (None, sel.mode):
-        raise E.WCError(E.SELECTION_BAD, f"custom script mode does not match selection mode {sel.mode}", "selection")
-    if not _all_script_text_ascii(payload):
-        raise E.WCError(E.SELECTION_BAD, "custom script must contain ASCII text only", "selection")
-    raw_items = payload["items"]
-    if len(raw_items) != len(sel.ids):
-        raise E.WCError(E.SELECTION_BAD, f"custom script has {len(raw_items)} items; selection has {len(sel.ids)}", "selection")
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as ex:
+        bad(f"not valid JSON: {ex}")
+    if isinstance(data, dict):
+        if data.get("mode", sel.mode) != sel.mode:
+            bad(f"written for mode {data.get('mode')!r}, not {sel.mode!r}")
+        data = data.get("items")
+    items, errors = bank.load_script_items(sel.mode, data)
+    if errors:
+        bad("; ".join(errors[:5]))
+    return items
+
+
+def resolve_items(sel: ShortSelection, state=None) -> list:
+    if sel.script:
+        by_id = {x["id"]: x for x in script_items(sel, state)}
+        missing = [i for i in sel.ids if i not in by_id]
+        if missing:
+            raise E.WCError(E.SELECTION_BAD, f"ID not found in script: {missing[0]}", "build")
+        return [by_id[i] for i in sel.ids]
+    by_id = {x["id"]: x for x in bank.items_for(sel.mode, "mixed")}
     items = []
-    for index, (raw, selected_id) in enumerate(zip(raw_items, sel.ids), 1):
-        if not isinstance(raw, dict):
-            raise E.WCError(E.SELECTION_BAD, f"custom script item {index} must be an object", "selection")
-        item_id = raw.get("id")
-        if item_id != selected_id:
-            raise E.WCError(E.SELECTION_BAD,
-                            f"custom script item {index} ID mismatch: expected {selected_id}, got {item_id}", "selection")
-        errors = bank.validate_item(sel.mode, raw)
-        if errors:
-            raise E.WCError(E.SELECTION_BAD,
-                            f"custom script item {index} ({selected_id}): " + "; ".join(errors), "selection")
-        items.append(_prepare_item(sel.mode, raw))
+    for item_id in sel.ids:
+        if item_id not in by_id:
+            raise E.WCError(E.SELECTION_BAD, f"ID not found in bank: {item_id}", "build")
+        items.append(by_id[item_id])
     return items
 
 
@@ -237,16 +182,6 @@ def collect_images(sel: ShortSelection, items: list, cand: dict | None, state, w
         paths[item["id"]] = str(show)
         infos[item["id"]] = info
         credits.append(credit)
-    # Optional phrasal-verb imagery is all-or-nothing so the same video never mixes
-    # photo-card and text-card layouts between items.
-    if policy == "optional" and not paths and items:
-        notes.append("optional image layout fallback: using text-only layout because no usable photos were selected")
-    if policy == "optional" and paths and len(paths) != len(items):
-        missing = [item.get("word", item["id"]) for item in items if item["id"] not in paths]
-        notes.append("optional image layout fallback: photos were disabled for every item because "
-                     "at least one item had no usable image (" + ", ".join(missing) + ")")
-        log("   optional image layout fallback: using text-only layout for the whole video")
-        return {}, {}, [], notes
     return paths, infos, credits, notes
 
 
@@ -256,6 +191,7 @@ def render_clips(engine: tts.VoiceEngine, steps: list) -> dict:
     clips = {}
     for st in steps:
         for c in st.clips:
+            engine.style = c.style
             x = engine.render(c.text, c.role, slow=c.slow)
             if len(x) < int(0.15 * C.AUDIO_RATE):
                 raise E.WCError(E.TTS_FAILED, f"voice returned no usable audio for: {c.text!r}", "tts")
@@ -268,7 +204,7 @@ def mix_audio(tl: ST.ShortTimeline, clips: dict, settings) -> tuple:
     n = int(round(tl.total * C.AUDIO_RATE))
     voice = np.zeros(n, dtype=np.float32)
     fx = np.zeros(n, dtype=np.float32)
-    effects = sfx.make_all()
+    effects = {**sfx.make_all(), "correct": sfx.correct()}
     for t, kind, key in tl.audio_events():
         if kind == "voice":
             A.place(voice, clips[key], t, A.VOICE_GAIN)
@@ -294,51 +230,9 @@ def make_contact_sheet(video: Path, tl: ST.ShortTimeline, out: Path, workdir: Pa
     sheet.save(out, "JPEG", quality=88)
 
 
-def build_caption(mode: str, items: list, settings) -> dict:
-    """Deterministic, platform-neutral post caption built from the selected lesson items."""
-    hook_lines = SL.hook_lines(mode, len(items))
-    hook = " ".join(hook_lines)
-    points = []
-    for item in items:
-        if mode == "grammar_quiz":
-            points.extend([f"Grammar: {item['question']}",
-                           f"Correct answer: {item['options'][item['correct_index']]} - {item['rule']}"])
-        elif mode == "fix_mistake":
-            points.extend([f"Fix it: {item['wrong']} -> {item['correct']}", item["reason"]])
-        elif mode == "phrasal_verbs":
-            points.extend([f"{item['verb']} {item['particle']}: {item['meaning']}", item["examples"][0]])
-        elif mode == "prepositions":
-            points.extend([f"{item['preposition']}: {item['meaning']}", item["example"]])
-        elif mode == "dialogue":
-            points.extend([f"{item['scenario']}: {item['key_phrase']}", item["turns"][0]["text"]])
-    unique = []
-    for point in points:
-        clean = " ".join(str(point).split())
-        if clean and clean not in unique:
-            unique.append(clean)
-        if len(unique) == 3:
-            break
-    while len(unique) < 2:
-        unique.append("Practice the examples aloud and use them in a real conversation.")
-    handle = str(getattr(settings, "channel_handle", "") or "").strip()
-    cta = f"Follow {handle if handle.startswith('@') else '@' + handle} for more short English lessons." if handle else           "Follow for more short English lessons, and comment with your answer."
-    mode_tags = {
-        "grammar_quiz": "#EnglishGrammar #GrammarQuiz",
-        "fix_mistake": "#EnglishGrammar #FixTheMistake",
-        "phrasal_verbs": "#PhrasalVerbs #EnglishVocabulary",
-        "prepositions": "#EnglishGrammar #Prepositions",
-        "dialogue": "#SpokenEnglish #DailyDialogue",
-    }[mode]
-    hashtags = ["#LearnEnglish", *mode_tags.split(), "#SpeakEnglish", "#EnglishTips", "#DailyEnglish"]
-    caption = hook + "\n\nWhat you'll learn:\n" + "\n".join(f"- {p}" for p in unique)
-    caption += "\n\n" + cta + "\n\n" + " ".join(hashtags[:8])
-    return {"hook": hook, "learning_points": unique, "cta": cta,
-            "hashtags": hashtags[:8], "text": caption}
-
-
 def release_notes(tag: str, sel: ShortSelection, items: list, theme: dict, credits: list,
                   engine: tts.VoiceEngine, checks: list, notes: list, mock: bool,
-                  caption: dict | None = None) -> str:
+                  caption: str = "") -> str:
     title = bank.modes()[sel.mode]
     lines = [f"# WordClip {title} video {tag}", "", f"Mode: {title}",
              "Items: " + ", ".join(it["word"] for it in items), "",
@@ -346,8 +240,8 @@ def release_notes(tag: str, sel: ShortSelection, items: list, theme: dict, credi
     if engine.fallback_notes:
         lines += ["", "Voice notes:"] + [f"- {n}" for n in engine.fallback_notes]
     lines += ["", "## Sources and credits",
-              ("Lesson text: user-provided custom script." if sel.script else
-               "Lesson text: original content from the project's built-in lesson bank.")]
+              "Lesson text: custom script supplied by the channel owner." if sel.script else
+              "Lesson text: original content from the project's built-in lesson bank."]
     if credits:
         lines.append("Photos provided by [Pixabay](https://pixabay.com).")
         for c in credits:
@@ -358,11 +252,10 @@ def release_notes(tag: str, sel: ShortSelection, items: list, theme: dict, credi
                 lines.append(f"- {c['word']}: {c.get('credit', '')}")
     if notes:
         lines += ["", "## Notes"] + [f"- {n}" for n in notes]
-    if caption:
-        lines += ["", "## Ready-to-post caption", "", "```text", caption["text"], "```"]
-        lines.append("Caption files are attached as caption.txt and caption.json.")
     lines += ["", "## Quality checks"]
     lines += [f"- {'PASS' if r['ok'] else 'FAIL'}: {r['name']} ({r['detail']})" for r in checks]
+    if caption:
+        lines += ["", "## Caption (copy and paste)", "```", caption.rstrip(), "```"]
     if mock:
         lines += ["", "MOCK BUILD: synthetic tones, NOT real speech. Not for publishing."]
     return "\n".join(lines) + "\n"
@@ -420,6 +313,8 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
         cand = state.read_json(f"sessions/{sel.sid}/candidates.json") if state else None
         log("1/6 images")
         images, infos, credits, notes = collect_images(sel, items, cand, state, work, settings, mock)
+        if sel.mode == "phrasal_verbs" and images:     # the others get a drawn card, not a bare layout
+            notes = [n.replace("text-only lesson", "drawn keyword card used") for n in notes]
 
         log("2/6 voices")
         steps = SL.plan_video(sel.mode, items, settings, images)
@@ -432,7 +327,7 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
         log(f"voice engines: {engine.engines_summary()}")
         tl = ST.build_short_timeline(sel.mode, steps,
                                      {k: len(v) / C.AUDIO_RATE for k, v in clips.items()},
-                                     fps=getattr(settings, "short_fps", 30))
+                                     fps=settings.fps, subtitles=settings.subtitles)
         problems = ST.validate_timeline(tl)
         if problems:
             raise E.WCError(E.RENDER_FAILED, "timeline inconsistent: " + "; ".join(problems), "timeline")
@@ -457,16 +352,11 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
         sheet = out_dir / "contact-sheet.jpg"
         make_contact_sheet(video, tl, sheet, work)
         credits_path = out_dir / "credits.json"
-        caption = build_caption(sel.mode, items, settings)
-        caption_text = out_dir / "caption.txt"
-        caption_text.write_text(caption["text"] + "\n", encoding="utf-8")
-        caption_json = out_dir / "caption.json"
-        caption_json.write_text(json.dumps(caption, ensure_ascii=True, indent=1), encoding="utf-8")
         credits_path.write_text(json.dumps(
             {"generated": _now(), "mode": sel.mode, "mode_title": bank.modes()[sel.mode],
-             "lesson_source": "user-provided custom script" if sel.script else "built-in lesson bank (original text)",
-             "text_license": "User-provided script text." if sel.script else
-                            "Lesson text is original project content; no third-party text is used.",
+             "lesson_source": "custom script" if sel.script else "built-in lesson bank (original text)",
+             "text_license": "Script text was supplied by the channel owner." if sel.script else
+                             "Lesson text is original project content; no third-party text is used.",
              "voice_note": "Narration is generated by the configured TTS providers (Groq Orpheus, "
                            "fallback edge-tts); no recorded human voices are used.",
              "music": "assets/music/lingobits_loop.mp3 (made by the project, royalty-free)",
@@ -481,30 +371,34 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
         checks += quality.check_assets({"video.mp4": video, "cover.jpg": cover,
                                         "contact-sheet.jpg": sheet})
         checks += quality.check_assets({"credits.json": credits_path}, min_size=20)   # tiny for text-only
-        checks += quality.check_assets({"caption.txt": caption_text, "caption.json": caption_json}, min_size=20)
-        if sel.mode == "phrasal_verbs":
-            fallback = [n for n in notes if "image" in n.lower() and "fallback" in n.lower()]
-            checks.append({"name": "optional image layout fallback", "ok": True,
-                           "detail": "; ".join(fallback) if fallback else
-                                     ("all items use photo cards" if images else "all items use text-only cards"),
-                           "hard": False})
         checks.append(quality.check_frame_not_blank(cover))
+        cards = [b["card"] for st in steps if st.uid.endswith(".term") for b in st.blocks
+                 if b["type"] == "image" and not b["path"]]
+        if sel.mode == "phrasal_verbs":
+            checks.append(quality._ok("photo layout consistent", True,
+                                      ("drawn keyword card used for: " + ", ".join(cards)) if cards
+                                      else ("photos" if images else "text-only layout"), hard=False))
         report = out_dir / "quality-report.json"
         report.write_text(json.dumps(checks, indent=1), encoding="utf-8")
         for r in checks:
             log(f"   {'PASS' if r['ok'] else 'FAIL'} {r['name']}: {r['detail']}")
         quality.assert_all(checks)
 
+        cap = CAP.build_caption(sel.mode, items, settings.channel_handle)
+        cap_txt, cap_json = out_dir / "caption.txt", out_dir / "caption.json"
+        cap_txt.write_text(cap["text"], encoding="utf-8")
+        cap_json.write_text(json.dumps(cap, indent=1), encoding="utf-8")
         tag = "video-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
         notes_path = out_dir / "notes.md"
         notes_path.write_text(release_notes(tag, sel, items, theme, credits, engine, checks, notes, mock,
-                                            caption=caption), encoding="utf-8")
+                                            cap["text"]),
+                              encoding="utf-8")
         result = {"state": "done", "tag": tag, "mode": sel.mode, "level": "",
                   "words": [x["word"] for x in items], "item_ids": [x["id"] for x in items],
-                  "theme": theme["name"], "fps": tl.fps, "voices": engine.engines_used, "mock": bool(mock),
+                  "theme": theme["name"], "voices": engine.engines_used, "mock": bool(mock),
                   "duration": round(tl.total, 2), "images": sorted(images), "notes": notes,
-                  "caption_text": caption["text"], "caption": caption,
-                  "seconds": round(time.time() - t0), "at": _now(),
+                  "seconds": round(time.time() - t0), "at": _now(), "caption": cap["text"],
+                  "custom_script": bool(sel.script),
                   "flagged": [c["word"] for c in credits if c.get("upscaled_flag")]}
         meta = out_dir / "build-metadata.json"
         meta.write_text(json.dumps({**result, "steps": [
@@ -516,15 +410,14 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
         if release:
             log("6/6 publishing release " + tag)
             result["url"] = B.publish_release(
-                tag, [video, cover, sheet, credits_path, report, meta, caption_text, caption_json], notes_path,
+                tag, [video, cover, sheet, credits_path, report, meta, cap_txt, cap_json],
+                notes_path,
                 f"WordClip {bank.modes()[sel.mode]}: " + ", ".join(result["words"]))
-        if state and not mock and not sel.script:
+        if state and not mock and not sel.script:      # custom scripts never touch bank history
             persist_history(state, sel, items, result, engine, steps)
         elif state:
-            if sel.script and not mock:
-                _persist_static_audio(state, engine, steps)
             state.write_json(f"sessions/{sel.sid}/build.json", result)
-            state.commit_push(("custom script build " if sel.script and not mock else "mock build ") + sel.sid)
+            state.commit_push(f"{'mock' if mock else 'custom'} build {sel.sid}")
         return result
     finally:
         shutil.rmtree(work, ignore_errors=True)

@@ -11,3 +11,17 @@
 - engine/short_mode_bank.py: `image_policy`, `image_check` for image modes.
 - docs/app.js, docs/core.js, docs/sw.js, workflows/prepare.yml (both copies), tests/test_short_pipeline.py, tests/test_core.js: five-mode UI, `img` selection format and tests (present at hand-over; reviewed, not re-written).
 - README.md, HANDOFF.md, ARCHITECTURE.md, CHANGELOG.md, TEST_REPORT.md.
+## Short modes: subtitles, sound timing, visual polish, captions, custom scripts (2026-12-08)
+
+- Subtitle pill for narration that is not already on screen (`subtitles` in config.yaml).
+- Sound effects start before the reveal and are checked against voice onsets; soft "correct" ding in quiz modes.
+- Explanations: sentence-level clips, contractions, slower rate, pauses, Orpheus direction (`explain_*`).
+  Narration is still synthetic text-to-speech.
+- Optional item fields: `explain`, `tip`, `common_mistake`, `contrast`.
+- Phrasal verbs: photo-less items get a drawn keyword card; logged in the quality report.
+- `fps: 30 | 60` for short modes. Output stays 1080x1920.
+- Animated cards, word reveal, verb/particle colours, strike-and-replace, arrows, confetti, Ken Burns.
+- `caption.txt` / `caption.json` as release assets, in the notes and in the app (Copy caption).
+- Custom script mode in the app (`sessions/<sid>/script.json`); no bank history is written.
+- Fix: the audio mixer could crash when the music bed was one sample short.
+

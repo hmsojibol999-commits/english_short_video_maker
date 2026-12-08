@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from . import config as C
 from . import errors as E
+from . import short_lesson as SL
 
 LEAD_IN = 0.35        # silence at the start of a step: the reveal animation plays first
 CLIP_GAP = 0.20       # silence between two clips of one step
@@ -23,11 +24,13 @@ TRANSITION = 0.25     # visual cross-fade into a step (does not change timing)
 INTRO_TAIL = 0.55
 OUTRO_TAIL = 1.2
 OUTRO_MIN = 4.0
-SFX_PREROLL = 0.12
-POST_CORRECT_TAIL = 1.25
 
 # steps that reveal something: a short "pop" sound plays with them
 REVEAL_KEYS = {"answer", "correct", "meaning", "key"}
+QUIZ_MODES = {"grammar_quiz", "fix_mistake"}
+SFX_PRE = 0.12            # effects start this long before the visual reveal
+VOICE_ONSET = 0.20        # no effect may sound inside the first 0.2 s of a voice clip
+SFX_LEN = {"whoosh": 0.38, "tick": 0.12, "pop": 0.14, "correct": 0.5}
 
 
 @dataclass
@@ -39,7 +42,7 @@ class ClipTime:
     start: float          # absolute seconds
     duration: float       # real audio duration
     focus: object = None
-    show_subtitle: bool = False
+    sub: str = ""         # subtitle: narration that is not already on screen
 
     @property
     def end(self) -> float:
@@ -124,33 +127,28 @@ class ShortTimeline:
         return out
 
     def audio_events(self) -> list:
-        """(absolute_time, kind, key); reveal SFX finish before the visual/voice reveal."""
-        from . import sfx
+        """(absolute_time, kind, key): kind 'voice' keys are clip keys; kind 'sfx' keys are
+        sfx.make_all() names. Reveal sounds are short pops, so they never cover the voice."""
         ev_list = []
         first_of_item = set()
         for ev in self.events:
-            if ev.kind == "think":
-                # Ticks occur only in the silent countdown, away from its endpoints.
-                for k in range(int(ev.think)):
-                    ev_list.append((ev.start + 0.45 + k * 1.0, "sfx", "tick"))
+            before = max(0.0, ev.start - SFX_PRE)
+            if ev.kind in ("intro", "outro"):
+                ev_list.append((before, "sfx", "pop"))
+            elif ev.kind == "think":
+                for k in range(int(ev.think)):                 # silent countdown only
+                    ev_list.append((ev.start + k * 1.0, "sfx", "tick"))
             else:
-                is_first = ev.item is not None and ev.item not in first_of_item
-                if is_first:
+                if ev.item is not None and ev.item not in first_of_item:
                     first_of_item.add(ev.item)
-                    # Short pre-reveal pop; whoosh is reserved for silent transitions.
-                    ev_list.append((max(0.0, ev.start - SFX_PREROLL), "sfx", "pop"))
+                    ev_list.append((before, "sfx", "whoosh"))
                 elif ev.key in REVEAL_KEYS:
-                    if self.mode in ("grammar_quiz", "fix_mistake") and ev.key in ("answer", "correct"):
-                        ev_list.append((max(0.0, ev.start - SFX_PREROLL), "sfx", "pop"))
-                        clip_end = max((c.end for c in ev.clips), default=ev.start)
-                        ev_list.append((clip_end + 0.04, "sfx", "ding"))
-                    else:
-                        ev_list.append((max(0.0, ev.start - SFX_PREROLL), "sfx", "pop"))
-                elif ev.kind == "outro":
-                    ev_list.append((max(0.0, ev.start - SFX_PREROLL), "sfx", "pop"))
+                    ev_list.append((before, "sfx", "pop"))
+                if self.mode in QUIZ_MODES and ev.key in ("answer", "correct") and ev.clips:
+                    ev_list.append((ev.clips[-1].end + 0.05, "sfx", "correct"))
             for c in ev.clips:
                 ev_list.append((c.start, "voice", c.key))
-        ev_list.sort(key=lambda e: (e[0], e[1] == "voice"))
+        ev_list.sort(key=lambda e: e[0])
         return ev_list
 
     def key_times(self) -> list:
@@ -171,11 +169,10 @@ class ShortTimeline:
         return max(ev.start, ev.end - 0.12)
 
 
-def build_short_timeline(mode: str, steps: list, durations: dict, fps: int = C.FPS) -> ShortTimeline:
-    """Steps + real clip durations. FPS is local to short modes; legacy mode remains 30."""
-    if isinstance(fps, bool) or str(fps).strip() not in ("30", "60"):
-        raise E.WCError(E.SELECTION_BAD, "short fps must be 30 or 60", "timeline")
-    tl = ShortTimeline(mode, fps=int(fps))
+def build_short_timeline(mode: str, steps: list, durations: dict, fps: int | None = None,
+                         subtitles: bool = True) -> ShortTimeline:
+    """Steps (short_lesson.StepSpec) + real clip durations (clip key -> seconds)."""
+    tl = ShortTimeline(mode, fps=int(fps or C.FPS))
     t = 0.0
     for s in steps:
         t0 = t
@@ -183,18 +180,16 @@ def build_short_timeline(mode: str, steps: list, durations: dict, fps: int = C.F
         if s.clips:
             cur = t0 + LEAD_IN
             for c in s.clips:
+                if clips:
+                    cur = clips[-1].end + (CLIP_GAP if c.pause is None else c.pause)
                 d = durations.get(c.key)
                 if d is None or d <= 0.05:
                     raise E.WCError(E.TTS_FAILED,
                                     f"no usable voice clip for '{c.key}' (duration {d})", "timeline")
-                from .short_lesson import displayed_texts, subtitle_needed
                 clips.append(ClipTime(c.key, c.text, c.role, c.slow, cur, float(d), c.focus,
-                                      subtitle_needed(c.text, displayed_texts(s))))
-                cur += d + CLIP_GAP
+                                      SL.subtitle_for(s, c) if subtitles else ""))
             voice_end = clips[-1].end
             tail = {"intro": INTRO_TAIL, "outro": OUTRO_TAIL}.get(s.kind, TAIL)
-            if mode in ("grammar_quiz", "fix_mistake") and s.key in ("answer", "correct"):
-                tail = max(tail, POST_CORRECT_TAIL)
             dur = max(MIN_STEP, voice_end - t0 + tail)
             if s.kind == "outro":
                 dur = max(OUTRO_MIN, dur)
@@ -237,21 +232,13 @@ def validate_timeline(tl: ShortTimeline) -> list:
         problems.append("total does not equal the end of the last step")
     if abs(tl.total * tl.fps - round(tl.total * tl.fps)) > 1e-6:
         problems.append("total is not a whole number of frames")
-    from . import sfx
-    voices = [(c.start, c.end, c.key) for c in tl.clips()]
-    think_ranges = [(ev.start, ev.end) for ev in tl.events if ev.kind == "think"]
-    for when, kind, key in tl.audio_events():
+    voices = tl.clips()
+    for t, kind, key in tl.audio_events():
         if kind != "sfx":
             continue
-        duration = sfx.DURATIONS.get(key, 0.0)
-        if when < -1e-6 or when + duration > tl.total + 1e-6:
-            problems.append(f"SFX {key} leaves the timeline")
-        if key == "tick" and not any(a - 1e-6 <= when and when + duration <= b + 1e-6
-                                      for a, b in think_ranges):
-            problems.append("tick SFX is outside a silent countdown")
-        for start, end, voice_key in voices:
-            if when < end - 1e-6 and when + duration > start + 1e-6:
-                problems.append(f"SFX {key} overlaps voice clip {voice_key}")
-            if start <= when < start + 0.2:
-                problems.append(f"SFX {key} starts inside first 0.2s of voice clip {voice_key}")
+        end = t + SFX_LEN[key]
+        for c in voices:
+            stop = c.end if key == "whoosh" else c.start + VOICE_ONSET
+            if t < stop - 1e-6 and end > c.start + 1e-6:
+                problems.append(f"sound '{key}' at {t:.2f}s overlaps the voice of {c.key}")
     return problems

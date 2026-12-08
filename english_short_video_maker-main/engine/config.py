@@ -164,11 +164,13 @@ class Settings:
     edge_rate_long: str = "-16%"      # edge-tts speed for long lines such as the outro
     edge_voice_question: str = "en-US-AvaNeural"
     edge_voice_answer: str = "en-US-AvaNeural"
-    short_fps: int = 30                 # short modes only; 1080x1920 remains unchanged
-    short_explain_edge_rate: str = "-14%"
-    short_explain_atempo: float = 0.92
-    short_explain_vocal_tags: bool = True
-    short_explain_vocal_tag: str = "[thoughtful]"
+    # short learning modes only
+    fps: int = 30                     # 30 or 60
+    subtitles: bool = True
+    explain_rate: str = "-18%"        # edge-tts speed of explanation sentences
+    explain_tempo: float = 0.95       # Groq has no speed setting: slight time-stretch
+    explain_pause: float = 0.30       # silence between explanation sentences (seconds)
+    explain_vocal_tag: str = "friendly"   # Orpheus direction for explanations ("" = none)
     categories: list = field(default_factory=lambda: [
         "kitchen", "tools", "garden", "office", "bathroom", "clothing",
         "furniture", "toys", "sports", "vehicles", "food", "electronics"])
@@ -195,13 +197,7 @@ def load_settings(path: str | os.PathLike | None = None) -> Settings:
         if v:
             setattr(s, attr, v)
     s.words_per_video = int(s.words_per_video)
-    raw_short_fps = s.short_fps
-    if isinstance(raw_short_fps, bool) or str(raw_short_fps).strip() not in ("30", "60"):
-        raise ValueError("short_fps must be 30 or 60")
-    s.short_fps = int(raw_short_fps)
-    s.short_explain_atempo = float(s.short_explain_atempo)
-    if not 0.5 <= s.short_explain_atempo <= 1.0:
-        raise ValueError("short_explain_atempo must be between 0.5 and 1.0")
+    s.fps = 60 if str(s.fps).strip() == "60" else 30
     return s
 
 

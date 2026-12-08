@@ -13,7 +13,7 @@ from .timeline import Timeline, audio_events
 SR = C.AUDIO_RATE
 # effects sit clearly UNDER the voice so the narrator stays easy to understand
 SFX_GAIN = {"whoosh": 0.36, "tick": 0.40, "ding": 0.42, "chime": 0.46, "pop": 0.34,
-            "key": 0.40, "sparkle": 0.22}
+            "key": 0.40, "sparkle": 0.22, "correct": 0.30}
 VOICE_GAIN = 1.0
 
 
@@ -192,6 +192,8 @@ def master_mix(voice: np.ndarray, fx: np.ndarray, total_sec: float, settings,
         curve = duck_curve(act, hz, settings.duck_db)
         xs = np.arange(len(curve)) / hz
         gain = np.interp(np.arange(n) / SR, xs, curve).astype(np.float32)
+        if len(music) < n:                     # float rounding can leave it a sample short
+            music = np.pad(music, (0, n - len(music)))
         mix = mix + music[:n] * gain
         info["music"] = True
 
