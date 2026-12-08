@@ -1,0 +1,32 @@
+{
+ "mode": "prepositions",
+ "items": [
+  {
+   "id": "custom_1",
+   "level": "A2",
+   "preposition": "on",
+   "meaning": "touching the top of something",
+   "example": "The phone is on the kitchen table.",
+   "image_query": "phone on a kitchen table",
+   "tip": "Use 'on' for things resting on a surface."
+  },
+  {
+   "id": "custom_2",
+   "level": "A2",
+   "preposition": "in",
+   "meaning": "inside something",
+   "example": "My keys are in my coat pocket.",
+   "image_query": "keys inside a coat pocket",
+   "tip": "Use 'in' for closed spaces or containers."
+  },
+  {
+   "id": "custom_3",
+   "level": "A2",
+   "preposition": "next to",
+   "meaning": "beside or very close to something",
+   "example": "The bakery is next to the bank.",
+   "image_query": "bakery next to a bank",
+   "tip": "Use 'next to' when two things are side by side."
+  }
+ ]
+}
