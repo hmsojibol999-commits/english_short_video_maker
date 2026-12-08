@@ -1,0 +1,47 @@
+{
+ "mode": "grammar_quiz",
+ "items": [
+  {
+   "id": "custom_1",
+   "level": "A2",
+   "question": "My father _____ coffee every morning.",
+   "options": [
+    "drink",
+    "drinks",
+    "drinking"
+   ],
+   "rule": "Add -s or -es to the verb with he, she, or it in the present simple.",
+   "example": "My mother drinks tea every morning.",
+   "correct_index": 1,
+   "tip": "My father means he, so use drinks."
+  },
+  {
+   "id": "custom_2",
+   "level": "A2",
+   "question": "We _____ to the beach last Sunday.",
+   "options": [
+    "go",
+    "went",
+    "going"
+   ],
+   "rule": "Use the past form of the verb for completed actions in the past.",
+   "example": "They went to the park yesterday.",
+   "correct_index": 1,
+   "tip": "Last Sunday tells you that the action happened in the past."
+  },
+  {
+   "id": "custom_3",
+   "level": "A2",
+   "question": "There are _____ apples in the basket.",
+   "options": [
+    "much",
+    "a little",
+    "a few"
+   ],
+   "rule": "Use a few with plural countable nouns.",
+   "example": "I have a few books on my desk.",
+   "correct_index": 2,
+   "tip": "Apples are countable, so use a few."
+  }
+ ]
+}
