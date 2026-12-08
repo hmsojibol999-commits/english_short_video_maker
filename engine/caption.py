@@ -7,7 +7,14 @@ _HOOKS = {
     "fix_mistake": "Spot the mistake! Can you fix all {n}?",
     "phrasal_verbs": "{n} phrasal verbs you can use today.",
     "prepositions": "Stop mixing up prepositions! Learn {n} in under a minute.",
-    "dialogue": "Speak more naturally with {n} real-life conversation(s).",
+    "dialogue": "Speak more naturally with {n} real-life conversations.",
+}
+_HOOKS_ONE = {
+    "grammar_quiz": "Can you get this one right? Test your English grammar!",
+    "fix_mistake": "Spot the mistake! Can you fix it?",
+    "phrasal_verbs": "A phrasal verb you can use today.",
+    "prepositions": "Stop mixing up prepositions! Learn one in seconds.",
+    "dialogue": "Speak more naturally with this real-life conversation.",
 }
 _TAGS = {
     "grammar_quiz": ["#EnglishGrammar", "#GrammarQuiz", "#EnglishTest"],
@@ -32,7 +39,7 @@ def _point(mode: str, item: dict) -> str:
 
 
 def build_caption(mode: str, items: list, handle: str = "") -> dict:
-    hook = _HOOKS[mode].format(n=len(items))
+    hook = (_HOOKS_ONE[mode] if len(items) == 1 else _HOOKS[mode]).format(n=len(items))
     points = []
     for it in items:
         p = _point(mode, it)

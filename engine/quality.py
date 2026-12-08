@@ -123,6 +123,9 @@ def check_short_video(path: str | Path, mode: str, item_ids: list, image_infos: 
                       mock: bool = False) -> list:
     """Quality gate for the five short learning modes (no old three-word rules)."""
     lo, hi = short_duration_range(len(item_ids))
+    if tl is not None:      # optional fields / long dialogues legitimately need more time
+        spoken = sum(len(c.text) for c in tl.clips())
+        hi = max(hi, 0.12 * spoken + 2.0 * len(tl.events) + 12.0)
     res = _stream_checks(path, expected_total, lo, hi, tl.fps if tl is not None else C.FPS)
     res.append(_ok("items selected", len(item_ids) >= 1, f"{len(item_ids)} items"))
     res.append(_ok("no duplicate items", len(set(item_ids)) == len(item_ids), ", ".join(item_ids)))

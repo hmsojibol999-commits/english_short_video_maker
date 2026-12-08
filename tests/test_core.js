@@ -210,11 +210,19 @@ test('custom script: valid, fenced, curly quotes; errors in Bengali; selection c
   assert.equal(bad.ok, false);
   assert.match(bad.errors[0], /options/);
   assert.match(W.validateScript('dialogue', 'nope').errors[0], /JSON/);
+  assert.equal(W.validateScript('grammar_quiz', 'Here it is: [' + JSON.stringify(item) + ',]').ok, true);
   for (const mode of Object.keys(W.SCRIPT_SCHEMA)) {
     const prompt = W.scriptPrompt(mode, 3, 'A2');
-    const example = prompt.slice(prompt.indexOf('{'), prompt.indexOf('\n\nFields:'));
+    const example = prompt.slice(prompt.lastIndexOf('```json\n'));
     assert.equal(W.validateScript(mode, example).ok, true, mode);
   }
   const sel = JSON.parse(W.buildShortSelection({ sid: 's-123456', mode: 'dialogue', ids: ['custom_1'], script: 'sessions/s-123456/script.json' }));
   assert.equal(sel.script, 'sessions/s-123456/script.json');
+});
+
+test('custom script: markdown backslashes from a chat app are removed', () => {
+  const t = '{"items": \\[ {"wrong": "She are happy.", "correct": "She is happy.", "reason": "R.", "example": "E \\_\\_."} \\] }';
+  const r = W.validateScript('fix_mistake', t);
+  assert.equal(r.ok, true, r.errors.join());
+  assert.equal(r.items[0].example, 'E __.');
 });

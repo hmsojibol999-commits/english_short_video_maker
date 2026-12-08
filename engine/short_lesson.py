@@ -357,6 +357,9 @@ def _preposition(item: dict, i: int, image) -> list:
     ]
 
 
+MAX_BUBBLES = 4          # older turns scroll away so long dialogues still fit the screen
+
+
 def _dialogue(item: dict, i: int, name_speakers: bool) -> list:
     turns = item["turns"]
     order = []                                  # speakers in order of first appearance
@@ -372,7 +375,7 @@ def _dialogue(item: dict, i: int, name_speakers: bool) -> list:
         bubbles = [bubble_block(u["speaker"], u["text"],
                                 "left" if order.index(u["speaker"]) % 2 == 0 else "right",
                                 active=(j == k))
-                   for j, u in enumerate(turns[:k + 1])]
+                   for j, u in enumerate(turns[:k + 1])][-MAX_BUBBLES:]
         said = f"{t['speaker']}. {speak(t['text'])}" if name_speakers else speak(t["text"])
         steps.append(StepSpec(i, f"turn{k}", "content",
                               [panel("SCENARIO", item["scenario"], compact=True)] + bubbles,

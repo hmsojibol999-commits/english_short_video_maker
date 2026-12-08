@@ -23,5 +23,7 @@
 - Animated cards, word reveal, verb/particle colours, strike-and-replace, arrows, confetti, Ken Burns.
 - `caption.txt` / `caption.json` as release assets, in the notes and in the app (Copy caption).
 - Custom script mode in the app (`sessions/<sid>/script.json`); no bank history is written.
+- Better AI prompt (asks for a code block with a copy button); tolerant script parsing.
+- Fix: long dialogues and items with optional fields no longer fail the layout or duration checks.
 - Fix: the audio mixer could crash when the music bed was one sample short.
 

@@ -70,6 +70,13 @@ class ExtrasTests(unittest.TestCase):
             for it in raw_items(mode, 999):
                 self.assertEqual(BANK.load_script_items(mode, [it])[1], [], it["id"])
 
+    def test_longest_dialogue_still_fits(self):
+        turns = [{"speaker": "Receptionist", "text": ("would " * 20)[:90].strip()}] * 6
+        items, errors = BANK.load_script_items("dialogue", [{"id": "c", "level": "A2", "scenario": "S",
+                                                             "key_phrase": "K", "turns": turns}])
+        self.assertEqual(errors, [])
+        SR.Scene(timeline("dialogue", items)[1], C.THEMES[0], "@x").preflight()
+
     def test_script_selection_and_loading(self):
         item = dict(raw_items("grammar_quiz", 1)[0], id="custom_1")
         d = {"v": 2, "sid": SID, "mode": "grammar_quiz", "ids": ["custom_1"],

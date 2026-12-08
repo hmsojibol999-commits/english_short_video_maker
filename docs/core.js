@@ -84,24 +84,47 @@
     dialogue: { scenario: 'Buying a coffee', key_phrase: 'Can I get ... ?', turns: [{ speaker: 'Barista', text: 'Hi, what can I get you?' }, { speaker: 'Customer', text: 'Can I get a latte, please?' }] },
   };
 
+  const LEVEL_GUIDE = {
+    A1: 'beginner: very common words, present simple, sentences of 4-8 words',
+    A2: 'elementary: everyday situations, simple past and future, sentences of 5-10 words',
+    B1: 'intermediate: natural daily and work English, some complex sentences, up to 14 words',
+  };
+  const MODE_GUIDE = {
+    grammar_quiz: ['Test one clear grammar point per item.', 'Wrong options must be mistakes learners really make, and clearly wrong.', 'Do not always put the correct option in the same position.', '"rule" explains why the answer is right; "example" is a NEW sentence using the same rule.'],
+    fix_mistake: ['"wrong" has exactly one realistic learner mistake; "correct" changes only that.', '"reason" says why, in simple words; "example" is a NEW correct sentence.'],
+    phrasal_verbs: ['Choose common, useful phrasal verbs with one main meaning per item.', 'The two examples must sound like real life and use the verb naturally.'],
+    prepositions: ['The meaning and example must be easy to picture.', '"image_query" describes a simple photo that clearly shows the preposition.'],
+    dialogue: ['A short, realistic conversation between two people, 4 turns is best.', 'Each turn is short and natural, as people really speak.', '"key_phrase" is a reusable phrase from the dialogue.'],
+  };
+
   function scriptPrompt(mode, count = 3, level = 'A2') {
     const schema = SCRIPT_SCHEMA[mode];
     const rules = Object.keys(schema).map((k) => (Array.isArray(schema[k])
       ? `- ${k}: ${schema[k][0] === schema[k][1] ? schema[k][0] : schema[k][0] + '-' + schema[k][1]} entries, each at most ${schema[k][2]} characters${k === 'turns' ? ' of "text", plus "speaker" (at most 16)' : ''}`
       : `- ${k}: at most ${schema[k]} characters`));
-    if (mode === 'grammar_quiz') rules.push('- correct_index: 0, 1 or 2 (position of the only correct option)', '- question: mark the gap with _____');
+    if (mode === 'grammar_quiz') rules.push('- correct_index: 0, 1 or 2 (0 = first option)', '- question: mark the gap with _____');
     const example = { mode, items: [Object.assign({ id: 'custom_1', level }, SCRIPT_EXAMPLES[mode], { tip: 'One short, practical tip.' })] };
     return [
-      `Write ${count} original English lesson item(s) for a short video. Mode: ${mode}. CEFR level: ${level}.`,
-      'Reply with JSON only (no markdown, no comments), exactly in this shape:',
-      JSON.stringify(example, null, 1),
-      '', 'Fields:', ...rules,
-      `- id: unique, only a-z 0-9 _ ; level: "${level}"`,
-      `- optional (delete if not useful), at most 160 characters each: ${OPTIONAL_FIELDS.join(', ')}`,
-      '', 'Rules:',
+      'You are an experienced English teacher who writes scripts for short vertical videos (TikTok, Reels, Shorts).',
+      `Write exactly ${count} original lesson item(s). Mode: ${mode}. Level: CEFR ${level} (${LEVEL_GUIDE[level] || ''}).`,
+      '', 'Make it good:',
+      ...MODE_GUIDE[mode].map((x) => '- ' + x),
+      '- Each item teaches something different and useful in daily life.',
+      '- Everything is read aloud by a voice, so keep it short, clear and natural.',
+      '', 'Fields (shorter than the limit is better):', ...rules,
+      '- id: custom_1, custom_2, ... ; level: "' + level + '"',
+      `- optional, at most 160 characters each: ${OPTIONAL_FIELDS.join(', ')}. Add "tip" when it helps; use the others rarely (they make the video longer).`,
+      '', 'Strict rules:',
       '- Plain ASCII English only: straight quotes, no emoji, no other languages.',
-      '- Natural, correct, family-friendly English. Exactly one right answer where there is a choice.',
+      '- Correct, family-friendly English. Exactly one right answer where there is a choice.',
       '- Text only: do not describe animations, sounds, layouts or subtitles.',
+      '- Before replying, check every answer, spelling, character limit and the JSON itself.',
+      '', 'How to reply (important):',
+      '- Reply with ONE code block that starts with ```json so that I get a copy button.',
+      '- Write nothing before or after the code block.',
+      '- Do not put a backslash before [ ] or _ characters.',
+      '', 'Use exactly this shape (the item below only shows the format, do not repeat it):',
+      '```json', JSON.stringify(example, null, 1), '```',
     ].join('\n');
   }
 
@@ -113,11 +136,21 @@
     const fail = (...errors) => ({ ok: false, items: [], errors });
     const schema = SCRIPT_SCHEMA[mode];
     if (!schema) return fail('এই মোডে নিজের স্ক্রিপ্ট দেওয়া যায় না।');
-    const raw = String(text || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '');
+    // chat apps often escape markdown characters when copying: \[ \] \_ (never valid JSON)
+    const raw = String(text || '').replace(/(\\\\)|\\(?=[\[\]{}()_*#`~>+\-.!])/g, '$1').trim();
     if (!raw) return fail('স্ক্রিপ্ট খালি। আগে JSON পেস্ট করুন বা ফাইল দিন।');
     if (raw.length > 30000) return fail('স্ক্রিপ্ট অনেক বড়।');
+    // keep only the code block if the AI wrote a sentence around it
+    const fence = raw.match(/```[a-z]*\s*([\s\S]*?)(```|$)/i);
+    const body = (fence ? fence[1] : raw).trim();
     let data;
-    try { data = JSON.parse(raw); } catch (e) { return fail('JSON ঠিক নেই (কমা, ব্র্যাকেট বা উদ্ধৃতি চিহ্ন দেখুন): ' + e.message); }
+    try { data = JSON.parse(body); } catch (first) {
+      // second try: curly quotes as JSON quotes, trailing commas, text around the braces
+      let fixed = body.replace(/[“”]/g, '"').replace(/,(\s*[}\]])/g, '$1');
+      const a = fixed.search(/[{[]/), z = Math.max(fixed.lastIndexOf('}'), fixed.lastIndexOf(']'));
+      if (a >= 0 && z > a) fixed = fixed.slice(a, z + 1);
+      try { data = JSON.parse(fixed); } catch (e) { return fail('JSON ঠিক নেই। AI-কে বলুন কপি বাটনসহ কোড ব্লকে দিতে, তারপর সেই বাটনে কপি করুন। (' + first.message + ')'); }
+    }
     if (data && !Array.isArray(data)) {
       if (data.mode && data.mode !== mode) return fail(`স্ক্রিপ্টটি অন্য মোডের (${data.mode})। উপরে সঠিক মোড বাছুন।`);
       data = data.items;
@@ -127,7 +160,7 @@
     const items = data.map((entry, i) => {
       const where = `item ${i + 1}`;
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { errors.push(`${where}: এটি { } অবজেক্ট হতে হবে।`); return null; }
-      const out = { id: entry.id || `custom_${i + 1}`, level: entry.level || 'A2' };
+      const out = { id: entry.id || `custom_${i + 1}`, level: String(entry.level || 'A2').toUpperCase() };
       if (typeof out.id !== 'string' || !/^[a-z0-9_]{1,60}$/.test(out.id)) errors.push(`${where}: id-তে শুধু a-z, 0-9 ও _ চলবে।`);
       else if (ids.has(out.id)) errors.push(`${where}: একই id দুবার আছে (${out.id})।`);
       ids.add(out.id);
@@ -149,6 +182,7 @@
           : v.map((x) => str(x, max, k));
       });
       if (mode === 'grammar_quiz') {
+        if (out.options && new Set(out.options.map((x) => x.toLowerCase())).size !== out.options.length) errors.push(`${where}: options-এ একই উত্তর দুবার আছে।`);
         if (![0, 1, 2].includes(entry.correct_index)) errors.push(`${where}: correct_index হবে 0, 1 বা 2।`);
         out.correct_index = entry.correct_index;
       }

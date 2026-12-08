@@ -1,1 +1,0 @@
-"""WordClip Studio engine."""
