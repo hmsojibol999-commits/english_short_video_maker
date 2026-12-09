@@ -1,3 +1,6 @@
 mistake_b1_look_forward_001
 mistake_b1_worth_001
 mistake_a2_doesnt_001
+mistake_a2_have_seen_001
+mistake_a1_has_001
+mistake_a1_dont_001

@@ -1,0 +1,35 @@
+{
+ "state": "done",
+ "tag": "video-20261209-070510",
+ "mode": "fix_mistake",
+ "level": "",
+ "words": [
+  "I have saw it.",
+  "She have a pen.",
+  "She don't like it."
+ ],
+ "item_ids": [
+  "mistake_a2_have_seen_001",
+  "mistake_a1_has_001",
+  "mistake_a1_dont_001"
+ ],
+ "theme": "blue",
+ "voices": {
+  "edge": 33
+ },
+ "mock": false,
+ "duration": 84.68,
+ "images": [],
+ "notes": [
+  "AI wrote a tip for 'mistake_a2_have_seen_001' (please check it): seen is past participle",
+  "AI wrote the opening line: Fix errors now",
+  "AI wrote a tip for 'mistake_a1_has_001' (please check it): she uses has",
+  "AI wrote a tip for 'mistake_a1_dont_001' (please check it): she uses doesn't"
+ ],
+ "seconds": 207,
+ "at": "2026-12-09T07:05:10Z",
+ "caption": "Spot the mistake! Can you fix all 3?\n\n- Use past participle 'seen'.\n- Use 'has' with she.\n- Use 'doesn't' with she.\n\nComment your score below, and follow @Lingobits-Official for more!\n\n#LearnEnglish #SpokenEnglish #ESL #StudyEnglish #EnglishGrammar #CommonMistakes #EnglishTips\n",
+ "custom_script": false,
+ "flagged": [],
+ "url": "https://github.com/hmsojibol999-commits/english_short_video_maker/releases/tag/video-20261209-070510"
+}
