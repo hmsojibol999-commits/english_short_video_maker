@@ -157,5 +157,32 @@ _BANK = {
 }
 
 
+def click(dur: float = 0.07) -> np.ndarray:
+    """Soft UI tap for small elements appearing."""
+    t = _t(dur)
+    x = np.sin(2 * np.pi * 900 * t) * np.exp(-t * 75) + 0.4 * np.sin(2 * np.pi * 1800 * t) * np.exp(-t * 110)
+    x *= _env(len(t), 0.002, 0.02)
+    return (x * 0.45).astype(np.float32)
+
+
+def bubble(dur: float = 0.13) -> np.ndarray:
+    """Rising 'bloop' for options and chat bubbles."""
+    t = _t(dur)
+    phase = 2 * np.pi * np.cumsum(380 + 620 * (t / dur) ** 0.7) / SR
+    x = np.sin(phase) * np.exp(-t * 22) * _env(len(t), 0.004, 0.04)
+    return (x * 0.5).astype(np.float32)
+
+
+def riser(dur: float = 0.42) -> np.ndarray:
+    """Short tension sweep right before an answer is revealed."""
+    t = _t(dur)
+    phase = 2 * np.pi * np.cumsum(300 + 900 * (t / dur) ** 2) / SR
+    x = np.sin(phase) * (t / dur) ** 1.5 * _env(len(t), 0.01, 0.03)
+    return (x * 0.4).astype(np.float32)
+
+
+SHORT_EXTRA = {"click": click, "bubble": bubble, "riser": riser}
+
+
 def make_all() -> dict:
     return {k: fn() for k, fn in _BANK.items()}

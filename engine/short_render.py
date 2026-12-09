@@ -25,6 +25,8 @@ from PIL import Image, ImageDraw, ImageOps
 from . import config as C
 from . import draw as D
 from . import errors as E
+from . import mascot as M
+from . import diagram
 from . import short_fx as FX
 from .fonts import get_font
 from .short_lesson import MODE_TITLES
@@ -393,7 +395,9 @@ class Scene:
         self._fitted: dict = {}
         self._patches: OrderedDict = OrderedDict()
         self._masks: dict = {}
-        self.area_bottom = AREA_BOTTOM_QUIZ if tl.mode in QUIZ_MODES else AREA_BOTTOM
+        self.mascot = bool(getattr(tl, "mascot", True)) and tl.mode != "dialogue"   # bubbles are the characters there
+        self.area_bottom = AREA_BOTTOM_QUIZ if tl.mode in QUIZ_MODES else AREA_BOTTOM - (190 if self.mascot else 0)
+        self._sprites: dict = {}
         self.item_span = tl.item_ranges()
         self.img_h = self._image_heights()
 
@@ -432,7 +436,7 @@ class Scene:
 
     def _area(self, ev) -> tuple:
         if ev.kind in ("intro", "outro"):
-            return AREA_TOP - 120, AREA_BOTTOM - 120
+            return AREA_TOP - 120, AREA_BOTTOM - 120 - (50 if self.mascot else 0)
         if any(c.sub for c in ev.clips):                      # keep clear of the subtitle pill
             return AREA_TOP, min(self.area_bottom, FX.SUB_TOP_LIMIT)
         return AREA_TOP, self.area_bottom
@@ -520,11 +524,15 @@ class Scene:
                     layer.alpha_composite(patch, (x, y + dy))
         return layer
 
-    def _paint_image(self, layer, blk: dict, y: int, h: int, zoom: float, x: int = BODY_X0) -> None:
+    def _paint_image(self, layer, blk: dict, y: int, h: int, zoom: float, x: int = BODY_X0,
+                     tt: float = 0.0) -> None:
         """Photo card: white frame exactly as wide as the text panels (stays in the safe zone).
         zoom 1.0..1.08 is the slow Ken Burns push-in."""
         iw, ih = BODY_W - 12, h - 12
-        if blk["path"]:
+        demo = blk.get("demo")
+        if demo and not blk["path"]:
+            im = diagram.draw(demo, tt, iw, ih).convert("RGB")
+        elif blk["path"]:
             key = (blk["path"], ih)
             if key not in self._fitted:
                 self._fitted[key] = ImageOps.fit(self._image(blk["path"]), (int(iw * 1.08), int(ih * 1.08)),
@@ -543,6 +551,11 @@ class Scene:
                 self._masks[size] = D.rounded_mask(size, 40 if size[0] == BODY_W else 34)
         layer.paste((255, 255, 255, 255), (x, y), self._masks[(BODY_W, h)])
         layer.paste(im, (x + 6, y + 6), self._masks[(iw, ih)])
+        if demo and blk["path"]:                         # photo + animated inset
+            sw, sh = int(iw * 0.36), int(ih * 0.46)
+            inset = diagram.draw(demo, tt, sw, sh)
+            m = D.rounded_mask((sw, sh), 22)
+            layer.paste(inset.convert("RGB"), (x + 6 + iw - sw - 10, y + 6 + ih - sh - 10), m)
 
     def _header(self, f: Image.Image, ev) -> None:
         if ev.kind in ("intro", "outro"):
@@ -608,8 +621,9 @@ class Scene:
                     if age <= 0:
                         continue
                     q = FX.ease_out(age / 0.35)
-                    alpha, rise, scale = q, int(46 * (1 - q)), 0.96 + 0.04 * q
-                    words = 1 + int(age * max(9.0, it.words / 1.0))
+                    alpha, rise = q, int(54 * (1 - q))
+                    scale = 0.86 + 0.14 * FX.ease_back(age / 0.45)
+                    words = self._words_now(ev, it, t, age)
                     sweep = (age - 0.25) / 0.45
             else:
                 if changed:
@@ -620,7 +634,7 @@ class Scene:
                 a0, a1 = self.item_span.get(ev.item, (ev.start, ev.end))
                 zoom = 1.0 + 0.08 * min(1.0, max(0.0, (t - a0) / max(0.1, a1 - a0)))
                 layer = Image.new("RGBA", (BODY_W, h), (0, 0, 0, 0))
-                self._paint_image(layer, blk, 0, h, zoom if blk["path"] else 1.0, x=0)
+                self._paint_image(layer, blk, 0, h, zoom if blk["path"] else 1.0, x=0, tt=t - a0)
                 layer = FX.faded(layer, alpha)
                 f.paste(layer, (BODY_X0, y + rise), layer)
                 continue
@@ -639,8 +653,58 @@ class Scene:
             self._countdown(f, local, ev.think)
         if self.tl.mode in QUIZ_MODES and ev.key in ("answer", "correct"):
             FX.confetti(f, self.theme, local - (0.5 if ev.key == "correct" else 0.1), idx)
+        if self.mascot:
+            self._presenter(f, ev, local, t)
         FX.paint_subtitle(f, self.subs, t)
         return f
+
+    def _words_now(self, ev, it, t: float, age: float) -> int:
+        """Words revealed so far. Long text is revealed while the voice reads it."""
+        if it.words < 5 or not ev.clips:
+            return 1 + int(age * max(9.0, it.words))
+        cl = ev.clips
+        first = cl[1] if len(cl) == 2 and cl[1].key.endswith(".1") else cl[0]
+        span = max(0.8, (cl[-1].end - first.start) * 0.9)
+        return 1 + int(max(0.0, t - first.start + 0.05) / span * it.words)
+
+    # -- presenter
+    _POSE = (("intro", "wave"), ("outro", "cheer"), ("think", "think"), ("answer", "cheer"),
+             ("correct", "cheer"), ("x_common", "warn"), ("x_tip", "point"), ("rule", "explain"),
+             ("reason", "explain"), ("meaning", "explain"), ("x_", "explain"), ("key", "point"),
+             ("example", "point"), ("turn", "idle"))
+    _BADGE = (("think", "question"), ("question", "question"), ("wrong", "question"),
+              ("term", "question"), ("scenario", "chat"), ("turn", "chat"), ("answer", "check"),
+              ("correct", "check"), ("key", "star"), ("x_common", "warn"), ("x_tip", "star"),
+              ("example", "book"), ("rule", "idea"), ("reason", "idea"), ("meaning", "idea"),
+              ("x_", "idea"), ("outro", "star"))
+
+    @staticmethod
+    def _pick(table, key: str, default):
+        for prefix, val in table:
+            if key.startswith(prefix):
+                return val
+        return default
+
+    def _presenter(self, f: Image.Image, ev, local: float, t: float) -> None:
+        pose = self._pick(self._POSE, ev.key, "explain" if ev.kind == "content" else "idle")
+        talking = any(c.start <= t < c.end for c in ev.clips)
+        mouth = M.mouth_level(self.tl.envelope, self.tl.fps, t) if talking else 0
+        key = (pose, mouth, M.blinking(t), int(t * 6) % 4)
+        spr = self._sprites.get(key)
+        if spr is None:
+            base = M.sprite(self.theme["label_bg"], pose, mouth, key[2], key[3])
+            spr = self._sprites[key] = base.resize((int(M.W * 0.72), int(M.H * 0.72)), Image.LANCZOS)
+        hop = 16 * math.exp(-local * 5.5) * abs(math.sin(local * 13)) if local < 0.8 else 0.0
+        bob = 4 * math.sin(t * 2.4)
+        x = SAFE[2] - spr.width + 6
+        y = int(SAFE[3] - spr.height - hop - bob)
+        f.paste(spr, (x, y), spr)
+        kind = self._pick(self._BADGE, ev.key, "")
+        q = FX.ease_back((local - 0.15) / 0.4)
+        if kind and q > 0.02:
+            size = max(8, int(84 * q))
+            b = M.badge(kind, 84).resize((size, size), Image.LANCZOS)
+            f.paste(b, (x - size + 36, y - size // 2 + 20), b)
 
     def _countdown(self, f: Image.Image, local: float, total: float) -> None:
         number = max(1, int(math.ceil(total - local)))

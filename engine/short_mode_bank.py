@@ -245,7 +245,7 @@ def _video_strings(item: dict):
         yield turn["text"]
 
 
-OPTIONAL_FIELDS = ("explain", "tip", "common_mistake", "contrast")
+OPTIONAL_FIELDS = ("explain", "tip", "common_mistake", "contrast", "memory_trick", "hook")
 OPTIONAL_MAX = 160
 
 
@@ -426,6 +426,8 @@ def load_script_items(mode: str, raw) -> tuple:
                 clean[key] = [v.strip() for v in value]
             else:
                 found.append(f"{key}: each entry must be 1-{limit} ASCII characters")
+        if mode == "phrasal_verbs" and _text_ok(entry.get("image_query"), 100):
+            clean["image_query"] = entry["image_query"].strip()
         if mode == "grammar_quiz":
             ci = entry.get("correct_index")
             if type(ci) is not int or ci not in (0, 1, 2):

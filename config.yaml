@@ -41,7 +41,9 @@ edge_rate_long: "-16%"
 auto_arrow: true
 
 # ---- Short learning modes only (grammar quiz, fix the mistake, phrasal verbs, prepositions, dialogue)
-fps: 30                       # 30 or 60 (60 = smoother animation, slower build). Output stays 1080x1920.
+fps: 60                       # 30 or 60 (60 = smoother animation, slower build). Output stays 1080x1920.
+mascot: true                  # animated teacher character (false = hide it)
+ai_enrich: true               # AI writes a catchy opening line + a tip when a lesson has none (check them)
 subtitles: true               # subtitle pill for narration that is not already on screen
 explain_rate: "-18%"          # edge-tts speed for explanations (more negative = slower)
 explain_tempo: 0.95           # Groq voice: 1.0 = unchanged, 0.95 = a little slower

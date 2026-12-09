@@ -27,3 +27,12 @@
 - Fix: long dialogues and items with optional fields no longer fail the layout or duration checks.
 - Fix: the audio mixer could crash when the music bed was one sample short.
 
+
+## Motion upgrade
+- Presenter character (engine/mascot.py): lip-sync to the real voice, poses and reaction badges. `mascot: false` hides it.
+- Animated position pictures for prepositions (engine/diagram.py) - used when no photo is given.
+- Intro, "For example", answers and key phrases are separate voice clips with real pauses.
+- Longer reading time, breathing room between items, pop-overshoot entrances, voice-synced text reveal.
+- New sounds: click, bubble, riser; sounds for every new card. Default fps 60.
+- AI helper (engine/enrich.py, `ai_enrich`): opening line + missing tips, never edits the lesson.
+- Custom scripts: photos optional; new fields `memory_trick`, `hook`; much stronger copy-prompt.

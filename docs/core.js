@@ -75,7 +75,7 @@
     prepositions: { preposition: 20, meaning: 100, example: 90, image_query: 100 },
     dialogue: { scenario: 70, key_phrase: 60, turns: [2, 6, 90] },
   };
-  const OPTIONAL_FIELDS = ['explain', 'tip', 'common_mistake', 'contrast'];
+  const OPTIONAL_FIELDS = ['explain', 'tip', 'common_mistake', 'contrast', 'memory_trick', 'hook'];
   const SCRIPT_EXAMPLES = {
     grammar_quiz: { question: 'She _____ to school every day.', options: ['go', 'goes', 'going'], correct_index: 1, rule: 'Use -s or -es with he, she, and it.', example: 'He goes to work by bus.' },
     fix_mistake: { wrong: 'She are happy.', correct: 'She is happy.', reason: "Use 'is' with he, she, and it.", example: 'He is ready.' },
@@ -105,15 +105,22 @@
     if (mode === 'grammar_quiz') rules.push('- correct_index: 0, 1 or 2 (0 = first option)', '- question: mark the gap with _____');
     const example = { mode, items: [Object.assign({ id: 'custom_1', level }, SCRIPT_EXAMPLES[mode], { tip: 'One short, practical tip.' })] };
     return [
-      'You are an experienced English teacher who writes scripts for short vertical videos (TikTok, Reels, Shorts).',
+      'You are an award-winning English teacher AND a short-video scriptwriter (TikTok, Reels, Shorts). Your learners are Bangladeshi and other non-native adults who want English they can use at work, in shops, on the phone and with friends.',
       `Write exactly ${count} original lesson item(s). Mode: ${mode}. Level: CEFR ${level} (${LEVEL_GUIDE[level] || ''}).`,
       '', 'Make it good:',
       ...MODE_GUIDE[mode].map((x) => '- ' + x),
-      '- Each item teaches something different and useful in daily life.',
+      '- Each item teaches something different and useful in daily life. Use real situations (office, bus, market, phone call, restaurant, family) and natural names, never textbook-boring sentences.',
+      '- Make the learner feel something: a small surprise, a "now I get it" moment, a common embarrassing mistake, or a tiny story inside one sentence.',
+      '- Add "tip" to EVERY item: one practical rule of thumb or memory hook that the learner can reuse tomorrow.',
+      '- Add "memory_trick" when a picture, rhyme-free comparison or short story makes it stick (for example how to remember the difference). Skip it if it would be forced.',
+      '- Add "common_mistake" when learners really get this wrong (say what they wrongly say and what is right), e.g. "Many learners say \'I am agree\'. Say \'I agree\'."',
+      '- On the FIRST item only, add "hook": a curious or playful opening line, at most 48 characters, that makes people keep watching (for example "Do you make this mistake?"). Never reveal the answer in it.',
+      '- Wrong options in quizzes must be tempting, the kind a real learner would choose; vary which letter is correct across items.',
+      '- Examples must be different from the question and must sound like something a person would really say out loud.',
       '- Everything is read aloud by a voice, so keep it short, clear and natural.',
       '', 'Fields (shorter than the limit is better):', ...rules,
       '- id: custom_1, custom_2, ... ; level: "' + level + '"',
-      `- optional, at most 160 characters each: ${OPTIONAL_FIELDS.join(', ')}. Add "tip" when it helps; use the others rarely (they make the video longer).`,
+      `- optional, at most 160 characters each: ${OPTIONAL_FIELDS.join(', ')}. Each extra field adds about 8 seconds of voice, so use "tip" every time and the others only when they truly help (a video of 3 items should stay under about 2 minutes).`,
       '', 'Strict rules:',
       '- Plain ASCII English only: straight quotes, no emoji, no other languages.',
       '- Correct, family-friendly English. Exactly one right answer where there is a choice.',

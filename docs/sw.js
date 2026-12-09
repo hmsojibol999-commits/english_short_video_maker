@@ -1,5 +1,5 @@
 /* Offline shell only. API calls and images are never cached here. */
-const VERSION = 'wc-v10';
+const VERSION = 'wc-v11';
 const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'app.js', 'manifest.webmanifest',
   'fonts/Poppins-Medium.ttf', 'fonts/Poppins-Bold.ttf', 'icons/icon-192.png'];
 self.addEventListener('install', (e) => {

@@ -695,7 +695,7 @@
       ${custom.checked ? `<p class="muted">শেষ যাচাই: ${esc(custom.checked)}</p>` : ''}
       ${custom.errors.length ? `<div class="notice bad" role="alert"><strong>স্ক্রিপ্টে ভুল আছে</strong>${custom.errors.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
       ${custom.error ? `<div class="notice ${custom.error.kind || 'bad'}"><strong>${esc(custom.error.title)}</strong>${esc(custom.error.text)}${custom.error.link ? ` <a href="${esc(custom.error.link)}" target="_blank" rel="noopener">লগ দেখুন</a>` : ''}</div>` : ''}
-      ${custom.items ? `<div class="notice"><strong>স্ক্রিপ্ট ঠিক আছে (${bn(custom.items.length)}টি item)</strong>${policy ? (policy === 'required' ? 'প্রতিটি item-এর একটি ছবি আবশ্যক।' : 'ছবি ঐচ্ছিক। কিছুতে ছবি দিলে বাকিগুলোতে আঁকা কার্ড বসবে।') : ''}</div>
+      ${custom.items ? `<div class="notice"><strong>স্ক্রিপ্ট ঠিক আছে (${bn(custom.items.length)}টি item)</strong>${policy ? 'ছবি ঐচ্ছিক। ছবি না দিলে চলমান অ্যানিমেটেড ছবি/আঁকা কার্ড বসবে; দিলে সেটাই দেখাবে।' : ''}</div>
       ${policy ? custom.items.map((it) => `<label class="field">${esc(it.preposition || `${it.verb} ${it.particle}`)}${custom.files[it.id] ? ' ✓ ' + esc(custom.files[it.id].name) : ''}</label>
         <input type="file" accept="image/*" data-cimg="${esc(it.id)}">`).join('') : ''}
       <button class="btn primary big" data-act="build-script" ${busy || noTok ? 'disabled' : ''}>এই স্ক্রিপ্টে ভিডিও বানান</button>` : ''}
@@ -716,10 +716,6 @@
     const c = needClient();
     if (!c || busy || !custom.items) return;
     const { mode, items, files } = custom;
-    if (imagesRequired(mode) && !items.every((it) => files[it.id])) {
-      custom.error = { kind: 'bad', title: 'ছবি বাকি আছে।', text: 'প্রতিটি item-এর জন্য একটি ছবি দিন।' };
-      return;
-    }
     const sid = W.newSessionId();
     custom.error = null; custom.build = null;
     try {

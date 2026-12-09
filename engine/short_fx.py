@@ -25,6 +25,13 @@ def ease_out(x: float) -> float:
     return 1.0 - (1.0 - x) ** 3
 
 
+def ease_back(x: float) -> float:
+    """Overshoots slightly, then settles: the 'pop' feel of professional motion graphics."""
+    x = min(1.0, max(0.0, x))
+    c1 = 1.9
+    return 1 + (c1 + 1) * (x - 1) ** 3 + c1 * (x - 1) ** 2
+
+
 def faded(patch: Image.Image, alpha: float) -> Image.Image:
     if alpha >= 0.999:
         return patch

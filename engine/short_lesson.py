@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import config as C
+from . import diagram
 from . import errors as E
 from . import short_mode_bank as bank
 
@@ -44,6 +45,9 @@ class ClipSpec:
     style: str = ""           # "explain" = slower, conversational delivery
     pause: float | None = None  # silence before this clip (None = timeline default)
     caption: str = ""         # readable form of `text` for subtitles ("" = use text)
+
+
+LINE_PAUSE = 0.55            # a clear breath between a heading and what follows
 
 
 @dataclass
@@ -134,10 +138,11 @@ MAX_CLIP_CHARS = 180          # Groq Orpheus accepts 200 characters; leave room 
 # spoken openers that the on-screen label already says (RULE, WHY, EXAMPLE, ...)
 _LEAD_INS = re.compile(r"^(for example|find the mistake|the correct sentence is|key phrase|"
                        r"the correct answer is [abc]|here is the rule|here is why|quick tip|"
-                       r"watch out|compare these)\b ?")
+                       r"watch out|compare these|remember it like this|it means)\b ?")
 EXTRA_FIELDS = (("tip", "TIP", "Quick tip.", "accent"),
                 ("common_mistake", "WATCH OUT", "Watch out.", "bad"),
-                ("contrast", "COMPARE", "Compare these.", "neutral"))
+                ("contrast", "COMPARE", "Compare these.", "neutral"),
+                ("memory_trick", "MEMORY TRICK", "Remember it like this.", "accent"))
 
 
 def conversational(text: str) -> str:
@@ -163,6 +168,13 @@ def sentences(text: str, limit: int = MAX_CLIP_CHARS) -> list:
         if s:
             out.append(s)
     return out
+
+
+def two_part(key: str, lead: str, text: str, role: str = NARRATOR, style: str = "",
+             focus=None) -> list:
+    """"For example." <pause> "The book is on the table." - never run together."""
+    return [ClipSpec(key, lead, role, style=style, focus=focus),
+            ClipSpec(f"{key}.1", text, role, style=style, focus=focus, pause=LINE_PAUSE)]
 
 
 def explain_clips(key: str, text: str, lead: str = "") -> list:
@@ -274,13 +286,12 @@ def _grammar(item: dict, i: int) -> list:
                  clips, cover=True),
         StepSpec(i, "think", "think", [qpanel, options_block(opts)], [], think=THINK_SEC),
         StepSpec(i, "answer", "content", [qpanel, options_block(opts, correct=ci)],
-                 [ClipSpec(f"i{i}.ans", f"The correct answer is {LETTERS[ci]}. {speak(opts[ci])}.",
-                           NARRATOR)]),
+                 two_part(f"i{i}.ans", f"The correct answer is {LETTERS[ci]}.", f"{speak(opts[ci])}.")),
         StepSpec(i, "rule", "content", rule_blocks, rule_clips),
         StepSpec(i, "example", "content",
                  [panel("ANSWER", f"{LETTERS[ci]}. {opts[ci]}", tone="good", compact=True),
                   panel("EXAMPLE", item["example"])],
-                 [ClipSpec(f"i{i}.ex", f"For example. {speak(item['example'])}", NARRATOR)]),
+                 two_part(f"i{i}.ex", "For example.", speak(item['example']))),
     ]
 
 
@@ -289,12 +300,12 @@ def _fix(item: dict, i: int) -> list:
     wrong_p = panel("FIND THE MISTAKE", wrong, tone="bad")
     return [
         StepSpec(i, "wrong", "content", [wrong_p],
-                 [ClipSpec(f"i{i}.wrong", f"Find the mistake. {speak(wrong)}", PROMPTER)]),
+                 two_part(f"i{i}.wrong", "Find the mistake.", speak(wrong), PROMPTER)),
         StepSpec(i, "think", "think", [wrong_p], [], think=THINK_SEC),
         StepSpec(i, "correct", "content",
                  [panel("INCORRECT", wrong, tone="bad", dim=True, strike=True),
                   panel("CORRECT", right, tone="good")],
-                 [ClipSpec(f"i{i}.right", f"The correct sentence is. {speak(right)}", NARRATOR)],
+                 two_part(f"i{i}.right", "The correct sentence is.", speak(right)),
                  cover=True),
         StepSpec(i, "reason", "content",
                  [panel("CORRECT", right, tone="good", compact=True),
@@ -303,7 +314,7 @@ def _fix(item: dict, i: int) -> list:
         StepSpec(i, "example", "content",
                  [panel("CORRECT", right, tone="good", compact=True),
                   panel("EXAMPLE", item["example"])],
-                 [ClipSpec(f"i{i}.ex", f"For example. {speak(item['example'])}", NARRATOR)]),
+                 two_part(f"i{i}.ex", "For example.", speak(item['example']))),
     ]
 
 
@@ -327,8 +338,8 @@ def _phrasal(item: dict, i: int, image) -> list:
         StepSpec(i, "term", "content", img + [term],
                  [ClipSpec(f"i{i}.term", speak(phrase), PROMPTER)]),
         StepSpec(i, "meaning", "content", img + [term, meaning],
-                 [ClipSpec(f"i{i}.meaning", f"{speak(phrase)} means {speak(item['meaning'])}.", NARRATOR,
-                           style="explain")],
+                 two_part(f"i{i}.meaning", f"{speak(phrase)}.", f"It means, {speak(item['meaning'])}.",
+                          style="explain"),
                  cover=True),
         StepSpec(i, "example1", "content", img + [small, panel("EXAMPLE 1", ex1, hl=hl)],
                  [ClipSpec(f"i{i}.ex1", speak(ex1), NARRATOR)]),
@@ -341,6 +352,11 @@ def _phrasal(item: dict, i: int, image) -> list:
 def _preposition(item: dict, i: int, image) -> list:
     word = item["preposition"]
     img = _image_blocks(image)
+    if diagram.supports(word):
+        if img:
+            img = [{**img[0], "demo": word}]              # photo + animated inset
+        else:
+            img = [{**image_block("", word), "demo": word}]
     term = term_block(word, "PREPOSITION")
     small = term_block(word, "PREPOSITION", small=True)
     return [
@@ -348,12 +364,12 @@ def _preposition(item: dict, i: int, image) -> list:
                  [ClipSpec(f"i{i}.term", speak(word), PROMPTER)]),
         StepSpec(i, "meaning", "content",
                  img + [term, connector_block(), panel("MEANING", item["meaning"], tone="accent")],
-                 [ClipSpec(f"i{i}.meaning", f"{speak(word)} means {speak(item['meaning'])}.", NARRATOR,
-                           style="explain")],
+                 two_part(f"i{i}.meaning", f"{speak(word)}.", f"It means, {speak(item['meaning'])}.",
+                          style="explain"),
                  cover=True),
         StepSpec(i, "example", "content",
                  img + [small, panel("EXAMPLE", item["example"], hl=highlights("", word))],
-                 [ClipSpec(f"i{i}.ex", f"For example. {speak(item['example'])}", NARRATOR)]),
+                 two_part(f"i{i}.ex", "For example.", speak(item['example']))),
     ]
 
 
@@ -384,7 +400,7 @@ def _dialogue(item: dict, i: int, name_speakers: bool) -> list:
     steps.append(StepSpec(i, "key", "content",
                           [panel("SCENARIO", item["scenario"], compact=True),
                            panel("KEY PHRASE", item["key_phrase"], tone="good")],
-                          [ClipSpec(f"i{i}.key", f"Key phrase. {speak(item['key_phrase'])}", NARRATOR)]))
+                          two_part(f"i{i}.key", "Key phrase.", speak(item['key_phrase']))))
     return steps
 
 
@@ -427,8 +443,12 @@ def plan_video(mode: str, items: list, settings=None, images: dict | None = None
     """Full step list: intro, every item, outro. `images` maps item id -> prepared image path."""
     images = images or {}
     lines = hook_lines(mode, len(items))
+    hook = " ".join(str(items[0].get("hook") or "").split()) if items else ""
+    if hook and len(hook) <= 60 and hook.isascii():
+        lines = [lines[0], hook]
     steps = [StepSpec(None, "intro", "intro", [hero_block(lines)],
-                      [ClipSpec("intro", speak(" ".join(lines)), PROMPTER)])]
+                      [ClipSpec("intro", speak(lines[0]).rstrip(".!?") + ".", PROMPTER),
+                       ClipSpec("intro.1", speak(lines[1]), PROMPTER, pause=0.65)])]
     name_speakers = not voices_distinct(settings)
     for i, item in enumerate(items):
         image = images.get(item["id"])
@@ -444,7 +464,7 @@ def plan_video(mode: str, items: list, settings=None, images: dict | None = None
     pause = float(getattr(settings, "explain_pause", 0.3))
     for s in steps:
         for c in s.clips:
-            if c.style == "explain":
+            if c.style == "explain" and c.pause is None:
                 c.pause = pause
     return steps
 

@@ -13,7 +13,8 @@ from .timeline import Timeline, audio_events
 SR = C.AUDIO_RATE
 # effects sit clearly UNDER the voice so the narrator stays easy to understand
 SFX_GAIN = {"whoosh": 0.36, "tick": 0.40, "ding": 0.42, "chime": 0.46, "pop": 0.34,
-            "key": 0.40, "sparkle": 0.22, "correct": 0.30}
+            "key": 0.40, "sparkle": 0.22, "correct": 0.30,
+            "click": 0.30, "bubble": 0.30, "riser": 0.26}
 VOICE_GAIN = 1.0
 
 

@@ -22,7 +22,7 @@ from . import build as B          # shared helpers: _download, extract_frame, pu
 from . import caption as CAP
 from . import config as C
 from . import errors as E
-from . import llm, media, quality, sfx
+from . import enrich, llm, media, quality, sfx
 from . import short_lesson as SL
 from . import short_mode_bank as bank
 from . import short_render as SR
@@ -109,7 +109,7 @@ def collect_images(sel: ShortSelection, items: list, cand: dict | None, state, w
     for i, item in enumerate(items):
         pick = (sel.images or {}).get(item["id"])
         if not pick:
-            if policy == "required":
+            if policy == "required" and not sel.script:      # scripts get the animated picture
                 raise E.WCError(E.IMAGE_MISSING, f"{item['word']}: this mode needs an image for every "
                                 f"item, but none was selected", "download")
             notes.append(f"no image for '{item['word']}': text-only lesson")
@@ -204,14 +204,26 @@ def mix_audio(tl: ST.ShortTimeline, clips: dict, settings) -> tuple:
     n = int(round(tl.total * C.AUDIO_RATE))
     voice = np.zeros(n, dtype=np.float32)
     fx = np.zeros(n, dtype=np.float32)
-    effects = {**sfx.make_all(), "correct": sfx.correct()}
+    effects = {**sfx.make_all(), "correct": sfx.correct(), **{k: fn() for k, fn in sfx.SHORT_EXTRA.items()}}
     for t, kind, key in tl.audio_events():
         if kind == "voice":
             A.place(voice, clips[key], t, A.VOICE_GAIN)
         else:
             A.place(fx, effects[key], t, A.SFX_GAIN[key])
+    tl.envelope = voice_envelope(voice, tl.fps)            # drives the presenter's mouth
     music_dir = C.MUSIC_DIR if any(C.MUSIC_DIR.glob("*.mp3")) else None
     return A.master_mix(voice, fx, tl.total, settings, music_dir)
+
+
+def voice_envelope(voice: np.ndarray, fps: int) -> list:
+    """Per video frame voice loudness 0..1."""
+    hop = C.AUDIO_RATE // fps
+    n = len(voice) // hop
+    if n == 0:
+        return []
+    rms = np.sqrt((voice[: n * hop].reshape(n, hop) ** 2).mean(axis=1))
+    top = float(np.percentile(rms, 95)) or 1.0
+    return [round(float(min(1.0, v / top)), 3) for v in rms]
 
 
 # ------------------------------------------------------------------ outputs
@@ -311,11 +323,13 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
     try:
         items = resolve_items(sel, state)
         cand = state.read_json(f"sessions/{sel.sid}/candidates.json") if state else None
+        items, ai_notes = enrich.enrich(sel.mode, items, settings, mock)
         log("1/6 images")
         images, infos, credits, notes = collect_images(sel, items, cand, state, work, settings, mock)
         if sel.mode == "phrasal_verbs" and images:     # the others get a drawn card, not a bare layout
             notes = [n.replace("text-only lesson", "drawn keyword card used") for n in notes]
 
+        notes += ai_notes
         log("2/6 voices")
         steps = SL.plan_video(sel.mode, items, settings, images)
         SL.check_plan(steps)
@@ -328,6 +342,7 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
         tl = ST.build_short_timeline(sel.mode, steps,
                                      {k: len(v) / C.AUDIO_RATE for k, v in clips.items()},
                                      fps=settings.fps, subtitles=settings.subtitles)
+        tl.mascot = bool(getattr(settings, "mascot", True))
         problems = ST.validate_timeline(tl)
         if problems:
             raise E.WCError(E.RENDER_FAILED, "timeline inconsistent: " + "; ".join(problems), "timeline")
@@ -367,7 +382,7 @@ def run_short_build(sel: ShortSelection, settings, state: State | None, mock: bo
         displayed = [t for st in steps for t in SL.displayed_texts(st)]
         checks = quality.check_short_video(
             video, sel.mode, sel.ids, infos, tl.total, tl=tl, clips=clips,
-            required_images=bank.image_policy(sel.mode) == "required", displayed=displayed, mock=mock)
+            required_images=bank.image_policy(sel.mode) == "required" and not sel.script, displayed=displayed, mock=mock)
         checks += quality.check_assets({"video.mp4": video, "cover.jpg": cover,
                                         "contact-sheet.jpg": sheet})
         checks += quality.check_assets({"credits.json": credits_path}, min_size=20)   # tiny for text-only

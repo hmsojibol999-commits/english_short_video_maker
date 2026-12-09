@@ -132,7 +132,7 @@ class PlanTests(unittest.TestCase):
                 self.assertIn(o.lower(), said)
             ans = next(s for s in steps if s.uid == f"{k}.answer")
             self.assertEqual([b for b in ans.blocks if b["type"] == "options"][0]["correct"], it["correct_index"])
-            self.assertIn(it["options"][it["correct_index"]].lower(), ans.clips[0].text.lower())
+            self.assertIn(it["options"][it["correct_index"]].lower(), " ".join(c.text for c in ans.clips).lower())
             rule = next(s for s in steps if s.uid == f"{k}.rule")
             self.assertIn(it["rule"], texts([rule]))
             self.assertIn(it["example"], texts([next(s for s in steps if s.uid == f"{k}.example")]))
@@ -585,7 +585,7 @@ class BuildTests(unittest.TestCase):
                 used_files = files
             short_build._persist_static_audio(st, Eng, steps)
             kept = list(st.p("audio-cache").iterdir())
-            self.assertEqual(len(kept), 2)                       # only intro + outro
+            self.assertEqual(len(kept), 3)                       # intro (2 clips) + outro
 
 
 def png_bytes():

@@ -166,6 +166,8 @@ class Settings:
     edge_voice_answer: str = "en-US-AvaNeural"
     # short learning modes only
     fps: int = 30                     # 30 or 60
+    mascot: bool = True               # drawn presenter character in short modes
+    ai_enrich: bool = False           # AI writes the opening line and missing tips
     subtitles: bool = True
     explain_rate: str = "-18%"        # edge-tts speed of explanation sentences
     explain_tempo: float = 0.95       # Groq has no speed setting: slight time-stretch

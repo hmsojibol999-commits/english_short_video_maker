@@ -16,12 +16,13 @@ from . import config as C
 from . import errors as E
 from . import short_lesson as SL
 
-LEAD_IN = 0.35        # silence at the start of a step: the reveal animation plays first
-CLIP_GAP = 0.20       # silence between two clips of one step
-TAIL = 0.45           # hold after the last clip of a step
+LEAD_IN = 0.50        # silence at the start of a step: the reveal animation plays first
+CLIP_GAP = 0.28       # silence between two clips of one step
+TAIL = 0.65           # hold after the last clip of a step (time to read)
+ITEM_BREATH = 0.45    # extra hold before the next lesson item starts
 MIN_STEP = 1.2
 TRANSITION = 0.25     # visual cross-fade into a step (does not change timing)
-INTRO_TAIL = 0.55
+INTRO_TAIL = 0.80
 OUTRO_TAIL = 1.2
 OUTRO_MIN = 4.0
 
@@ -30,7 +31,8 @@ REVEAL_KEYS = {"answer", "correct", "meaning", "key"}
 QUIZ_MODES = {"grammar_quiz", "fix_mistake"}
 SFX_PRE = 0.12            # effects start this long before the visual reveal
 VOICE_ONSET = 0.20        # no effect may sound inside the first 0.2 s of a voice clip
-SFX_LEN = {"whoosh": 0.38, "tick": 0.12, "pop": 0.14, "correct": 0.5}
+SFX_LEN = {"whoosh": 0.38, "tick": 0.12, "pop": 0.14, "correct": 0.5,
+           "click": 0.07, "bubble": 0.13, "riser": 0.42}
 
 
 @dataclass
@@ -75,6 +77,8 @@ class ShortTimeline:
     events: list = field(default_factory=list)
     total: float = 0.0
     fps: int = C.FPS
+    envelope: list = field(default_factory=list)     # per-frame voice loudness (presenter mouth)
+    mascot: bool = True
 
     # ---- legacy API (first prototype)
     def add_event(self, key: str, text: str, duration: float) -> None:
@@ -138,12 +142,18 @@ class ShortTimeline:
             elif ev.kind == "think":
                 for k in range(int(ev.think)):                 # silent countdown only
                     ev_list.append((ev.start + k * 1.0, "sfx", "tick"))
+                ev_list.append((ev.end - SFX_LEN["riser"] - 0.02, "sfx", "riser"))
             else:
                 if ev.item is not None and ev.item not in first_of_item:
                     first_of_item.add(ev.item)
                     ev_list.append((before, "sfx", "whoosh"))
                 elif ev.key in REVEAL_KEYS:
                     ev_list.append((before, "sfx", "pop"))
+                else:                                          # every other new card gets a tap
+                    ev_list.append((before, "sfx", "bubble" if ev.key.startswith("turn") else "click"))
+                for c in ev.clips[1:]:                         # answer options pop in one by one
+                    if isinstance(c.focus, int):
+                        ev_list.append((c.start - SFX_LEN["bubble"] - 0.02, "sfx", "bubble"))
                 if self.mode in QUIZ_MODES and ev.key in ("answer", "correct") and ev.clips:
                     ev_list.append((ev.clips[-1].end + 0.05, "sfx", "correct"))
             for c in ev.clips:
@@ -174,7 +184,7 @@ def build_short_timeline(mode: str, steps: list, durations: dict, fps: int | Non
     """Steps (short_lesson.StepSpec) + real clip durations (clip key -> seconds)."""
     tl = ShortTimeline(mode, fps=int(fps or C.FPS))
     t = 0.0
-    for s in steps:
+    for n, s in enumerate(steps):
         t0 = t
         clips = []
         if s.clips:
@@ -191,6 +201,8 @@ def build_short_timeline(mode: str, steps: list, durations: dict, fps: int | Non
             voice_end = clips[-1].end
             tail = {"intro": INTRO_TAIL, "outro": OUTRO_TAIL}.get(s.kind, TAIL)
             dur = max(MIN_STEP, voice_end - t0 + tail)
+            if s.item is not None and n + 1 < len(steps) and steps[n + 1].item != s.item:
+                dur += ITEM_BREATH
             if s.kind == "outro":
                 dur = max(OUTRO_MIN, dur)
         elif s.think > 0:
