@@ -610,7 +610,7 @@ class Scene:
                 (blk.get("strike") and not before[0].get("strike")) or
                 (blk.get("correct") is not None and before[0].get("correct") is None))
             if before is None:
-                wait = 0.08 * new_count + (0.45 if replace and not blk.get("strike") else 0.0)
+                wait = 0.05 * new_count + (0.45 if replace and not blk.get("strike") else 0.0)
                 new_count += 1
                 age = local - wait
                 if ev.kind == "intro":                         # hook: visible from frame 0
@@ -620,9 +620,9 @@ class Scene:
                 else:
                     if age <= 0:
                         continue
-                    q = FX.ease_out(age / 0.35)
-                    alpha, rise = q, int(54 * (1 - q))
-                    scale = 0.86 + 0.14 * FX.ease_back(age / 0.45)
+                    q = FX.ease_out(age / 0.28)
+                    alpha, rise = q, round(54 * (1 - q))
+                    scale = 0.88 + 0.12 * FX.ease_back(age / 0.36)
                     words = self._words_now(ev, it, t, age)
                     sweep = (age - 0.25) / 0.45
             else:
@@ -659,13 +659,9 @@ class Scene:
         return f
 
     def _words_now(self, ev, it, t: float, age: float) -> int:
-        """Words revealed so far. Long text is revealed while the voice reads it."""
-        if it.words < 5 or not ev.clips:
-            return 1 + int(age * max(9.0, it.words))
-        cl = ev.clips
-        first = cl[1] if len(cl) == 2 and cl[1].key.endswith(".1") else cl[0]
-        span = max(0.8, (cl[-1].end - first.start) * 0.9)
-        return 1 + int(max(0.0, t - first.start + 0.05) / span * it.words)
+        """Words revealed so far. The text is always fully on screen BEFORE the voice reads it
+        (a learner must never hear a line that is not visible yet)."""
+        return 1 + int(max(0.0, age) / 0.28 * max(it.words, 1))
 
     # -- presenter
     _POSE = (("intro", "wave"), ("outro", "cheer"), ("think", "think"), ("answer", "cheer"),

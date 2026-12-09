@@ -16,7 +16,7 @@ from . import config as C
 from . import errors as E
 from . import short_lesson as SL
 
-LEAD_IN = 0.50        # silence at the start of a step: the reveal animation plays first
+LEAD_IN = 0.70        # silence at the start of a step: the reveal animation plays first
 CLIP_GAP = 0.28       # silence between two clips of one step
 TAIL = 0.65           # hold after the last clip of a step (time to read)
 ITEM_BREATH = 0.45    # extra hold before the next lesson item starts

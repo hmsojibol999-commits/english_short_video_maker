@@ -102,9 +102,12 @@ class Background:
     def frame(self, t: float) -> Image.Image:
         f = self.base.copy()
         for sp, x, y, phase, speed in self.shapes:
-            xx = int(x + 60 * math.sin(phase + t * speed))
-            yy = int(y + 45 * math.cos(phase + t * speed * 0.8))
-            f.paste(sp, (xx, yy), sp)
+            fx = x + 60 * math.sin(phase + t * speed)
+            fy = y + 45 * math.cos(phase + t * speed * 0.8)
+            xx, yy = math.floor(fx), math.floor(fy)
+            a, b = fx - xx, fy - yy          # sub-pixel shift: slow drifts glide instead of stepping
+            moved = sp.transform(sp.size, Image.AFFINE, (1, 0, -a, 0, 1, -b), Image.BILINEAR)
+            f.paste(moved, (xx, yy), moved)
         return f
 
 
