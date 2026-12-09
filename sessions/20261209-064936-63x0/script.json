@@ -1,0 +1,52 @@
+{
+ "mode": "grammar_quiz",
+ "items": [
+  {
+   "id": "custom_1",
+   "level": "A2",
+   "question": "My brother _____ his keys at the office yesterday.",
+   "options": [
+    "loses",
+    "losing",
+    "lost"
+   ],
+   "rule": "With yesterday, use the past form: lose becomes lost.",
+   "example": "I lost my umbrella on the bus last week.",
+   "correct_index": 2,
+   "tip": "If you hear yesterday or last week, your verb must look past.",
+   "common_mistake": "Many learners say 'I lose my keys yesterday'. Say 'I lost my keys'.",
+   "hook": "Do you say this wrong at work?"
+  },
+  {
+   "id": "custom_2",
+   "level": "A2",
+   "question": "My manager _____ like long meetings.",
+   "options": [
+    "don't",
+    "doesn't",
+    "isn't"
+   ],
+   "rule": "Use doesn't with he, she, it, then the base verb: doesn't like.",
+   "example": "She doesn't drink tea after lunch.",
+   "correct_index": 1,
+   "tip": "He, she, it: the s moves from the verb into doesn't.",
+   "common_mistake": "Many learners say 'He don't like it'. Say 'He doesn't like it'.",
+   "memory_trick": "The s leaves 'likes' and hides inside 'doesn't'."
+  },
+  {
+   "id": "custom_3",
+   "level": "A2",
+   "question": "Next week we _____ move to a new flat.",
+   "options": [
+    "are going to",
+    "going to",
+    "is going to"
+   ],
+   "rule": "Use am, is, or are plus going to for future plans. We takes are.",
+   "example": "They are going to open a shop in Dhaka.",
+   "correct_index": 0,
+   "tip": "Going to needs a friend: am, is, or are before it.",
+   "common_mistake": "Many learners say 'We going to move'. Say 'We are going to move'."
+  }
+ ]
+}
