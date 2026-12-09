@@ -1,7 +1,0 @@
-{
- "state": "error",
- "code": "bank_empty",
- "detail": "not enough unused object items at level B1; found 0, need 3. 4 skipped because suitable Pixabay photos were unavailable.",
- "stage": "prepare",
- "at": "2026-12-05T14:03:54Z"
-}
