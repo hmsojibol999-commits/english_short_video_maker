@@ -1,0 +1,133 @@
+name: Claude Exec
+run-name: Claude exec ${{ inputs.job_id }}
+
+# Started by the MCP tool run_command. Runs one bash command on the checked-out
+# branch, optionally commits the resulting file changes, and publishes the
+# trimmed output as a temporary pre-release that command_result reads and deletes.
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        required: true
+        type: string
+      command:
+        required: true
+        type: string
+      ref:
+        required: false
+        type: string
+        default: main
+      setup:
+        required: false
+        type: string
+        default: node
+      commit_message:
+        required: false
+        type: string
+        default: ""
+      timeout:
+        required: false
+        type: string
+        default: "15"
+
+permissions:
+  contents: write
+
+jobs:
+  exec:
+    name: Run command
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - name: Check job ID
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: '[[ "$JOB_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "Invalid job ID"; exit 1; }'
+
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Set up Node
+        if: inputs.setup == 'node' || inputs.setup == 'both'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        if: inputs.setup == 'python' || inputs.setup == 'both'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run command
+        env:
+          CMD: ${{ inputs.command }}
+          TMO: ${{ inputs.timeout }}
+          CLAUDE_OUT: ${{ runner.temp }}/claude-out
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set +e
+          mkdir -p "$CLAUDE_OUT"
+          printf '%s\n' "$CMD" > "$RUNNER_TEMP/cmd.sh"
+          timeout "${TMO}m" bash -o pipefail "$RUNNER_TEMP/cmd.sh" > "$RUNNER_TEMP/out.txt" 2>&1
+          code=$?
+          [ "$code" = 124 ] && echo "[timed out after ${TMO} min]" >> "$RUNNER_TEMP/out.txt"
+          echo "$code" > "$RUNNER_TEMP/code"
+
+      - name: Commit changes
+        if: inputs.commit_message != ''
+        env:
+          MSG: ${{ inputs.commit_message }}
+          REF: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${REF#refs/}" in main|heads/main) echo "commit: REFUSED, main is locked" > "$RUNNER_TEMP/commit"; exit 0 ;; esac
+          git config user.name "claude-exec[bot]"
+          git config user.email "claude-exec@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "commit: no changes" > "$RUNNER_TEMP/commit"
+          elif git -c core.hooksPath=/dev/null commit -q -m "$MSG" && git -c core.hooksPath=/dev/null -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push -q "https://github.com/$GITHUB_REPOSITORY" "HEAD:refs/heads/${REF#refs/heads/}"; then
+            echo "commit: $(git rev-parse --short HEAD) pushed to $REF" > "$RUNNER_TEMP/commit"
+            git show --stat --format= HEAD | tail -n 25 >> "$RUNNER_TEMP/commit"
+          else
+            echo "commit: FAILED to push to $REF" > "$RUNNER_TEMP/commit"
+          fi
+
+      - name: Publish output
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          [[ "$JOB_ID" =~ ^[a-f0-9]{32}$ ]] || exit 1
+          OUT="$RUNNER_TEMP/out.txt"; touch "$OUT"
+          code=$(cat "$RUNNER_TEMP/code" 2>/dev/null || echo "not run")
+          lines=$(wc -l < "$OUT")
+          {
+            echo "exit: $code | output lines: $lines"
+            cat "$RUNNER_TEMP/commit" 2>/dev/null || true
+            echo "---"
+            if [ "$lines" -gt 260 ]; then
+              head -n 60 "$OUT"; echo "… [$((lines - 260)) lines cut] …"; tail -n 200 "$OUT"
+            else
+              cat "$OUT"
+            fi
+          } | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | cut -c1-400 | head -c 60000 > "$RUNNER_TEMP/notes.txt"
+          head -c 5000000 "$OUT" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' > "$RUNNER_TEMP/full.txt"
+          # Full logs stay about an hour so command_result can grep them; drop older exec- releases.
+          gh release list --limit 100 --json tagName,createdAt --jq '.[] | select(.tagName | startswith("exec-")) | select(.createdAt < (now - 3600 | todate)) | .tagName' | xargs -r -n1 gh release delete --cleanup-tag -y || true
+          # Images (jpg/png under 900 KB, max 4) saved in $CLAUDE_OUT come back to Claude through command_result.
+          extra=()
+          while IFS= read -r f; do extra+=("$f"); done < <(find "$RUNNER_TEMP/claude-out" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -size -900k 2>/dev/null | sort | head -n 4)
+          gh release create "exec-$JOB_ID" "$RUNNER_TEMP/full.txt" "${extra[@]}" --prerelease \
+            --title "Claude exec $JOB_ID" \
+            --notes-file "$RUNNER_TEMP/notes.txt" \
+            --target "$GITHUB_SHA"
+          echo "assets: $(gh release view "exec-$JOB_ID" --json assets --jq '[.assets[].name] | join(",")')"
