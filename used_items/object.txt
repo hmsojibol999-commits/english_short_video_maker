@@ -13,3 +13,6 @@ object_router
 object_soldering_iron
 object_cabbage
 object_flamingo
+object_spade
+object_pressure_cooker
+object_rickshaw

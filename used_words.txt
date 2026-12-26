@@ -88,3 +88,6 @@ router
 soldering iron
 cabbage
 flamingo
+spade
+pressure cooker
+rickshaw

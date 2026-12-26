@@ -6,3 +6,6 @@ walkie talkie
 shoes
 phone
 umbrella
+shirt
+airplane
+eyeglasses
